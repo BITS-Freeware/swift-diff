@@ -1,0 +1,10 @@
+*** old.txt	Thu Jan  1 00:00:00 2026
+--- new.txt	Thu Jan  1 00:00:00 2026
+***************
+*** 1,2 ****
+--- 1,4 ----
+  keep one
++ added a
++ added b
+  keep two
+\ No newline at end of file

@@ -1,0 +1,13 @@
+*** old.txt	Thu Jan  1 00:00:00 2026
+--- new.txt	Thu Jan  1 00:00:00 2026
+***************
+*** 1,3 ****
+  line one
+  line two
+! line three
+\ No newline at end of file
+--- 1,3 ----
+  line one
+  line two
+! line three changed
+\ No newline at end of file

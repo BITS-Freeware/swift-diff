@@ -1,0 +1,6 @@
+header
+middle
+block A
+block A
+block A
+footer

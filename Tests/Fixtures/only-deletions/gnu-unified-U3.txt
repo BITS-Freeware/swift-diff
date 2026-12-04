@@ -1,0 +1,8 @@
+--- old.txt	2026-01-01 00:00:00
++++ new.txt	2026-01-01 00:00:00
+@@ -1,4 +1,2 @@
+ keep one
+-drop a
+-drop b
+ keep two
+\ No newline at end of file

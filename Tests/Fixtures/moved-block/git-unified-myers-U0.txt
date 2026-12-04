@@ -1,0 +1,8 @@
+diff --git a/old.txt b/new.txt
+index 941fb8f..7774f1a 100644
+--- a/old.txt
++++ b/new.txt
+@@ -1,0 +2 @@ header
++middle
+@@ -5 +5,0 @@ block A
+-middle

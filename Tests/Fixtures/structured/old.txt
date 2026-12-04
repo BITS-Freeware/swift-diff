@@ -1,0 +1,13 @@
+func a() {
+    let x = 1
+    let y = 2
+    return x + y
+}
+func b() {
+    let x = 3
+    let y = 4
+    return x * y
+}
+func c() {
+    return 0
+}

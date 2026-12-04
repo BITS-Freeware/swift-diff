@@ -1,0 +1,7 @@
+diff --git a/old.txt b/new.txt
+index 5d8df36..5ee7e01 100644
+--- a/old.txt
++++ b/new.txt
+@@ -2,2 +1,0 @@ keep one
+-drop a
+-drop b

@@ -1,0 +1,4 @@
+keep one
+drop a
+drop b
+keep two

@@ -1,0 +1,22 @@
+--- old.txt	2026-01-01 00:00:00
++++ new.txt	2026-01-01 00:00:00
+@@ -1,13 +1,14 @@
+ func a() {
+     let x = 1
+     let y = 2
+-    return x + y
++    return x - y
+ }
+ func b() {
+     let x = 3
+     let y = 4
+-    return x * y
++    let z = 5
++    return x * y + z
+ }
+-func c() {
+-    return 0
++func d() {
++    return 42
+ }
+\ No newline at end of file

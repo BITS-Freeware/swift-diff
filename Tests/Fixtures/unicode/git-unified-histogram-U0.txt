@@ -1,0 +1,12 @@
+diff --git a/old.txt b/new.txt
+index e7d6513..897cef1 100644
+--- a/old.txt
++++ b/new.txt
+@@ -2,2 +2,3 @@ héllo wörld
+-日本語のテキスト
+-emoji 🚀 line
+\ No newline at end of file
++日本語のテキスト changed
++emoji 🚀 line
++nueva línea
+\ No newline at end of file

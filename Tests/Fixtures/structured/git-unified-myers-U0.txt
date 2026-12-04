@@ -1,0 +1,16 @@
+diff --git a/old.txt b/new.txt
+index c277d99..ca9ad08 100644
+--- a/old.txt
++++ b/new.txt
+@@ -4 +4 @@ func a() {
+-    return x + y
++    return x - y
+@@ -9 +9,2 @@ func b() {
+-    return x * y
++    let z = 5
++    return x * y + z
+@@ -11,2 +12,2 @@ func b() {
+-func c() {
+-    return 0
++func d() {
++    return 42
