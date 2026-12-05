@@ -8,6 +8,20 @@ import Foundation
 // *minimal* edit script (same edit distance as the slow reference DP) and a
 // *valid* one (applying it turns `old` into `new`).
 
+// A deterministic RNG so the property tests are reproducible run to run.
+// SplitMix64: small, fast, and good enough for test seeding.
+struct SeededRNG: RandomNumberGenerator {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+
 @Suite("Myers edit script")
 struct MyersTests {
     // The edit distance implied by a script: total inserts + deletes.
@@ -38,6 +52,28 @@ struct MyersTests {
         return oldUsed == old && newUsed == new
     }
 
+    // Apply an edit script: walk `old` and `new` in lockstep, emitting the
+    // kept and inserted elements. A correct script reproduces `new` exactly.
+    private static func apply<E: Hashable>(
+        _ ops: [EditOperation<E>], old: [E], new: [E]
+    ) -> [E] {
+        var result: [E] = []
+        var j = 0
+        for op in ops {
+            switch op {
+            case .keep(let c):
+                result.append(contentsOf: new[j ..< j + c])
+                j += c
+            case .insert(let c):
+                result.append(contentsOf: new[j ..< j + c])
+                j += c
+            case .delete:
+                break
+            }
+        }
+        return result
+    }
+
     @Test func emptyToEmpty() throws {
         let s = try Diff.editScript(old: [Int](), new: [Int]())
         #expect(s.operations.isEmpty)
@@ -66,8 +102,11 @@ struct MyersTests {
     }
 
     @Test func minimalOnRandomPairs() {
-        var rng = SystemRandomNumberGenerator()
-        for _ in 0..<300 {
+        // M1 "Done when": the minimality property holds for 10,000 seeded
+        // random pairs, and applying every edit script gives back the new
+        // sequence.
+        var rng = SeededRNG(seed: 0x5EED_2026_1205)
+        for _ in 0..<10_000 {
             let n = Int.random(in: 0...30, using: &rng)
             let m = Int.random(in: 0...30, using: &rng)
             let old = (0..<n).map { _ in Int.random(in: 0...8, using: &rng) }
@@ -81,11 +120,13 @@ struct MyersTests {
                     "fast \(fastDist) != reference \(refDist) for \(old) -> \(new)")
             #expect(Self.isConsistent(fast, old: n, new: m),
                     "inconsistent script for \(old) -> \(new)")
+            #expect(Self.apply(fast, old: old, new: new) == new,
+                    "applying script does not reproduce new for \(old) -> \(new)")
         }
     }
 
     @Test func matchesReferenceDistanceOnLongerSequences() {
-        var rng = SystemRandomNumberGenerator()
+        var rng = SeededRNG(seed: 0x5EED_2026_1205)
         for _ in 0..<40 {
             let n = Int.random(in: 0...120, using: &rng)
             let m = Int.random(in: 0...120, using: &rng)
@@ -100,6 +141,7 @@ struct MyersTests {
             #expect(fastDist == refDist,
                     "fast \(fastDist) != reference \(refDist) (n=\(n), m=\(m))")
             #expect(Self.isConsistent(fast, old: n, new: m))
+            #expect(Self.apply(fast, old: old, new: new) == new)
         }
     }
 
