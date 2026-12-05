@@ -52,6 +52,27 @@ public struct LineTokenizer: Tokenizer {
 
 /// The main diff entry point.
 public enum Diff {
+    /// Compute the edit script transforming `old` into `new` using
+    /// `algorithm`.
+    ///
+    /// The edit script is the core value of a diff: a sequence of keep,
+    /// insert and delete operations. Every text format (unified, context,
+    /// word-diff) is built from it.
+    public static func editScript<E: Hashable>(
+        old: some Collection<E>,
+        new: some Collection<E>,
+        algorithm: DiffAlgorithm = .myers
+    ) throws -> EditScript<E> {
+        let oldArr = Array(old)
+        let newArr = Array(new)
+        switch algorithm {
+        case .myers, .gnu:
+            return EditScript(operations: Myers.editScript(old: oldArr, new: newArr))
+        case .patience, .histogram:
+            throw DiffError.notImplemented("\(algorithm.rawValue) edit script")
+        }
+    }
+
     /// Compute a unified diff of `old` and `new` with `context` lines of
     /// surrounding context, using `algorithm`.
     ///

@@ -3,7 +3,7 @@
 /// The edit script is the core value of a diff: a sequence of these that
 /// transforms the old sequence into the new one. Every text format (unified,
 /// context, word-diff) is built from an edit script.
-public enum EditOperation<Element: Hashable> {
+public enum EditOperation<Element: Hashable>: Equatable {
     /// Keep `count` elements unchanged at this position.
     case keep(count: Int)
     /// Insert `count` elements from the new sequence.
