@@ -26,25 +26,26 @@ public protocol Tokenizer {
 
 /// Splits text into lines, keeping the line terminators so that "no newline
 /// at end of file" is preserved.
+///
+/// Splits on the line-feed scalar (0x0A) only. A carriage return that
+/// precedes the line feed (CRLF) stays attached to the line, so CRLF files
+/// produce lines ending in `\r\n`. Iterating over Unicode scalars rather than
+/// Characters is deliberate: Swift treats `\r\n` as a single grapheme cluster,
+/// so a Character-based scan would never see the line feed.
 public struct LineTokenizer: Tokenizer {
     public init() {}
     public func tokenize(_ text: String) -> [String] {
-        // Split on newlines but keep them attached to the line so a missing
-        // final newline is visible.
         var lines: [String] = []
-        var current = ""
-        var index = text.startIndex
-        while index < text.endIndex {
-            let ch = text[index]
-            current.append(ch)
-            if ch == "\n" {
-                lines.append(current)
-                current = ""
+        var scalars: [Unicode.Scalar] = []
+        for scalar in text.unicodeScalars {
+            scalars.append(scalar)
+            if scalar.value == 0x0A {
+                lines.append(String(String.UnicodeScalarView(scalars)))
+                scalars.removeAll(keepingCapacity: true)
             }
-            index = text.index(after: index)
         }
-        if !current.isEmpty {
-            lines.append(current)
+        if !scalars.isEmpty {
+            lines.append(String(String.UnicodeScalarView(scalars)))
         }
         return lines
     }
@@ -76,7 +77,10 @@ public enum Diff {
     /// Compute a unified diff of `old` and `new` with `context` lines of
     /// surrounding context, using `algorithm`.
     ///
-    /// Not implemented until M2.
+    /// For `.gnu` the output uses GNU diff's file headers; for the other
+    /// algorithms it uses git's headers (`diff --git`, `index`, `--- a/`,
+    /// `+++ b/`). The hunk layout (context, merging, `\ No newline` markers)
+    /// matches git and GNU diff byte for byte.
     public static func unified(
         old: String,
         new: String,
@@ -85,13 +89,21 @@ public enum Diff {
         oldName: String = "a",
         newName: String = "b"
     ) throws -> String {
-        throw DiffError.notImplemented("unified diff")
+        let script = normalize(try editScript(old: LineTokenizer().tokenize(old),
+                                    new: LineTokenizer().tokenize(new),
+                                    algorithm: algorithm))
+        let oldLines = LineTokenizer().tokenize(old)
+        let newLines = LineTokenizer().tokenize(new)
+        let style: UnifiedStyle = (algorithm == .gnu) ? .gnu : .git
+        return renderUnified(old: oldLines, new: newLines, script: script,
+                             context: context, style: style,
+                             oldName: oldName, newName: newName)
     }
 
     /// Compute a context diff of `old` and `new` with `context` lines of
     /// surrounding context, using `algorithm`.
     ///
-    /// Not implemented until M2.
+    /// Only GNU diff's context format is produced (the `.gnu` algorithm).
     public static func context(
         old: String,
         new: String,
@@ -100,6 +112,15 @@ public enum Diff {
         oldName: String = "a",
         newName: String = "b"
     ) throws -> String {
-        throw DiffError.notImplemented("context diff")
+        guard algorithm == .gnu else {
+            throw DiffError.notImplemented("context diff for \(algorithm.rawValue)")
+        }
+        let script = normalize(try editScript(old: LineTokenizer().tokenize(old),
+                                    new: LineTokenizer().tokenize(new),
+                                    algorithm: algorithm))
+        let oldLines = LineTokenizer().tokenize(old)
+        let newLines = LineTokenizer().tokenize(new)
+        return renderContext(old: oldLines, new: newLines, script: script,
+                             context: context, oldName: oldName, newName: newName)
     }
 }

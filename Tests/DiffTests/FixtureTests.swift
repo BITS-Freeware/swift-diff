@@ -60,15 +60,14 @@ struct APITests {
         #expect(t.tokenize("") == [])
     }
 
-    @Test func unifiedIsNotImplementedYet() {
-        // M0: the API exists but throws notImplemented. M2 implements it.
-        do {
-            _ = try Diff.unified(old: "a", new: "b", context: 3, algorithm: .myers)
-            Issue.record("unified should throw notImplemented in M0")
-        } catch DiffError.notImplemented {
-            // expected
-        } catch {
-            Issue.record("unexpected error: \(error)")
-        }
+    @Test func unifiedIsImplemented() throws {
+        // M2: the API is implemented and returns a unified diff.
+        let out = try Diff.unified(old: "a\n", new: "b\n", context: 3,
+                                   algorithm: .myers,
+                                   oldName: "old.txt", newName: "new.txt")
+        #expect(out.contains("--- a/old.txt"))
+        #expect(out.contains("+++ b/new.txt"))
+        #expect(out.contains("-a"))
+        #expect(out.contains("+b"))
     }
 }

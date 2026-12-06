@@ -67,24 +67,30 @@ enum FixtureHarness {
 
     /// Interpret an expected-output file name into the API call that should
     /// reproduce it. Returns nil for names the harness does not understand.
+    ///
+    /// The fixtures were generated from files named `old.txt` and `new.txt`,
+    /// so the API is called with those names.
     static func interpret(_ name: String) -> ((String, String) throws -> String)? {
         // git-unified-<algo>-U<n>.txt
         if name.hasPrefix("git-unified-"), let (algo, n) = parseGitUnified(name) {
             let a = algo
             return { old, new in
-                try Diff.unified(old: old, new: new, context: n, algorithm: a)
+                try Diff.unified(old: old, new: new, context: n, algorithm: a,
+                                 oldName: "old.txt", newName: "new.txt")
             }
         }
         // gnu-unified-U<n>.txt
         if name.hasPrefix("gnu-unified-"), let n = parseContext(name, prefix: "gnu-unified-U") {
             return { old, new in
-                try Diff.unified(old: old, new: new, context: n, algorithm: .gnu)
+                try Diff.unified(old: old, new: new, context: n, algorithm: .gnu,
+                                 oldName: "old.txt", newName: "new.txt")
             }
         }
         // gnu-context-C<n>.txt
         if name.hasPrefix("gnu-context-"), let n = parseContext(name, prefix: "gnu-context-C") {
             return { old, new in
-                try Diff.context(old: old, new: new, context: n, algorithm: .gnu)
+                try Diff.context(old: old, new: new, context: n, algorithm: .gnu,
+                                 oldName: "old.txt", newName: "new.txt")
             }
         }
         return nil
