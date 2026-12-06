@@ -3,243 +3,221 @@
 // Produces a minimal edit script (keep/insert/delete) transforming `old`
 // into `new`.
 //
-// The algorithm is the classic Myers 1986 O(ND) difference algorithm with
-// the linear-space refinement: find the middle snake of the shortest edit
-// script, then recurse on the two halves. The middle snake is found by
-// running the forward and backward O(ND) searches in lockstep until they
-// meet on a diagonal.
+// This is a faithful port of git's xdiff (xdiffi.c, `xdl_recs_cmp`,
+// `xdl_split` and `xdl_build_script`), which is the algorithm
+// `git diff --diff-algorithm=myers` uses. Matching it exactly — including
+// the common prefix/suffix shrink at each recursion level, the
+// parity-selected inline meeting test, the high-to-low diagonal iteration,
+// and the changed-flag reconstruction of the script — is what makes the
+// edit script (and hence the rendered hunks) byte-for-byte identical to
+// git's.
 //
-// Forward search: from (0,0) toward (N,M). vF[k] = furthest x on diagonal
-// k (x - y = k) reached so far.
+// The recursion marks which lines are "changed" (deleted or inserted). The
+// kept lines are the unmarked ones. `buildScript` then walks the two
+// changed-flag arrays the way git's `xdl_build_script` does and emits
+// keep/insert/delete groups.
 //
-// Backward search: from (N,M) toward (0,0). It is a forward search on the
-// reversed sequences, so it lives in its own diagonal coordinate k' (in
-// [-d, d]); vB[k'] holds the furthest reversed-x reached. In original-grid
-// coordinates the backward furthest point on diagonal k is at x = N - vB[N-M-k].
+// Coordinates are absolute indices into `old`/`new` (off1/lim1 for old,
+// off2/lim2 for new). The diagonal coordinate is d = i1 - i2, which ranges
+// over [off1 - lim2, lim1 - off2] and, over the whole grid, over [-m, n].
+// The shared kvdf/kvdb arrays are indexed by d + offset, where
+// offset = m + 1, so every index stays in [1, n + m + 1].
 //
-// The searches meet when, for some diagonal k, the forward point is at or
-// past the backward point: vF[k] + vB[N-M-k] >= N. The middle snake starts
-// at the backward meeting point and extends forward.
-//
-// Recursion passes the full arrays plus 0-based index ranges, so the snake
-// coordinates from middleSnake (relative to the range start) are directly
-// usable without any startIndex arithmetic.
+// kvdf[d] = furthest i1 (forward x) reached on diagonal d from the top-left
+// corner of the current box. kvdb[d] = furthest i1 (backward x) reached on
+// diagonal d from the bottom-right corner. Unreached diagonals read as -1
+// (forward) or Int.max (backward) so a predecessor read never yields a
+// too-small / too-large i1.
 
 import Foundation
 
 enum Myers {
     /// Compute a minimal edit script transforming `old` into `new`.
     static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
-        var ops: [EditOperation<E>] = []
-        build(old: old, new: new,
-              oldRange: 0 ..< old.count, newRange: 0 ..< new.count,
-              into: &ops)
-        return ops
+        let n = old.count, m = new.count
+        let size = n + m + 3
+        var kvdf = [Int](repeating: -1, count: size)
+        var kvdb = [Int](repeating: Int.max, count: size)
+        var changed1 = [Bool](repeating: false, count: n)
+        var changed2 = [Bool](repeating: false, count: m)
+        rec(old: old, new: new, off1: 0, lim1: n, off2: 0, lim2: m,
+            kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
+        return buildScript(changed1: changed1, changed2: changed2,
+                           old: old, new: new)
     }
 
-    // MARK: - Divide and conquer
+    // MARK: - Divide et Impera (xdl_recs_cmp)
 
-    private static func build<E: Hashable>(
+    private static func rec<E: Hashable>(
         old: [E], new: [E],
-        oldRange: Range<Int>, newRange: Range<Int>,
-        into ops: inout [EditOperation<E>]
+        off1: Int, lim1: Int, off2: Int, lim2: Int,
+        kvdf: inout [Int], kvdb: inout [Int],
+        changed1: inout [Bool], changed2: inout [Bool]
     ) {
-        let n = oldRange.count, m = newRange.count
-        if n == 0 && m == 0 { return }
-        if n == 0 {
-            ops.append(.insert(count: m))
+        // Shrink the box by walking through each diagonal snake (SW and NE).
+        var o1 = off1, l1 = lim1, o2 = off2, l2 = lim2
+        while o1 < l1 && o2 < l2 && old[o1] == new[o2] { o1 += 1; o2 += 1 }
+        while o1 < l1 && o2 < l2 && old[l1 - 1] == new[l2 - 1] { l1 -= 1; l2 -= 1 }
+
+        // If one dimension is empty, the rest of the other is all changed.
+        if o1 == l1 {
+            for i in o2..<l2 { changed2[i] = true }
             return
         }
-        if m == 0 {
-            ops.append(.delete(count: n))
+        if o2 == l2 {
+            for i in o1..<l1 { changed1[i] = true }
             return
         }
 
-        // Find the middle snake. `sx`/`sy` are relative to the range starts;
-        // the snake covers old[oldRange.lowerBound + sx ..< + sx + snakeLen]
-        // and new[newRange.lowerBound + sy ..< + sy + snakeLen].
-        let (sx, sy, snakeLen) = middleSnake(
-            old: old, new: new, oldRange: oldRange, newRange: newRange
-        )
+        // Divide ...
+        let (s1, s2) = split(old: old, new: new,
+                             off1: o1, lim1: l1, off2: o2, lim2: l2,
+                             kvdf: &kvdf, kvdb: &kvdb)
 
-        let o0 = oldRange.lowerBound, n0 = newRange.lowerBound
-        build(old: old, new: new,
-              oldRange: o0 ..< o0 + sx, newRange: n0 ..< n0 + sy,
-              into: &ops)
-        ops.append(.keep(count: snakeLen))
-        build(old: old, new: new,
-              oldRange: o0 + sx + snakeLen ..< oldRange.upperBound,
-              newRange: n0 + sy + snakeLen ..< newRange.upperBound,
-              into: &ops)
+        // ... et Impera.
+        rec(old: old, new: new, off1: o1, lim1: s1, off2: o2, lim2: s2,
+            kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
+        rec(old: old, new: new, off1: s1, lim1: l1, off2: s2, lim2: l2,
+            kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
     }
 
-    // MARK: - Middle snake
+    // MARK: - Box splitting (xdl_split)
 
-    /// Find the middle snake of the shortest edit script for `old[oldRange]`
-    /// and `new[newRange]`.
-    ///
-    /// Returns (x, y, len) where the snake starts at old[oldRange.lowerBound + x],
-    /// new[newRange.lowerBound + y] and has length `len`. x and y are relative
-    /// to the range starts.
-    ///
-    /// The forward search runs from (0,0) toward (N,M); the backward search
-    /// runs from (N,M) toward (0,0). They are stepped in lockstep over the
-    /// edit distance d. The forward V array holds, per diagonal k, the
-    /// furthest x reached from the origin. The backward search is a forward
-    /// search on the reversed sequences, so it lives in its own diagonal
-    /// coordinate k' (in [-d, d]); V'[k'] holds the furthest reversed-x
-    /// reached. The two searches meet when, for some diagonal k,
-    /// V[k] + V'[N-M-k] >= N: the forward point on diagonal k is at or past
-    /// the backward point on the same diagonal. The middle snake starts at
-    /// the backward meeting point and extends forward.
-    private static func middleSnake<E: Hashable>(
+    /// Split the box [off1, lim1) x [off2, lim2) at a point (s1, s2) on the
+    /// shortest edit path. Returns the split point in absolute coordinates.
+    private static func split<E: Hashable>(
         old: [E], new: [E],
-        oldRange: Range<Int>, newRange: Range<Int>
-    ) -> (x: Int, y: Int, len: Int) {
-        let N = oldRange.count, M = newRange.count
-        let o0 = oldRange.lowerBound, n0 = newRange.lowerBound
-        let maxD = N + M
-        // Diagonals for each search range over [-d, d] at distance d,
-        // clipped to the grid [-M, N]. The V-arrays are sized for the full
-        // grid so every index stays in bounds.
-        let kLo = -M
-        let kHi = N
-        let offset = -kLo
-        let vSize = kHi - kLo + 1
+        off1: Int, lim1: Int, off2: Int, lim2: Int,
+        kvdf: inout [Int], kvdb: inout [Int]
+    ) -> (i1: Int, i2: Int) {
+        let offset = new.count + 1
+        let dmin = off1 - lim2
+        let dmax = lim1 - off2
+        let fmid = off1 - off2
+        let bmid = lim1 - lim2
+        let odd = ((fmid - bmid) & 1) != 0
 
-        // Forward V: vF[k] = furthest x on diagonal k from (0,0).
-        // Backward V: vB[k'] = furthest reversed-x on diagonal k' from (N,M).
-        // Unreached diagonals read as "not reached" (a very negative value)
-        // so a predecessor read never yields a too-small x. Only the start
-        // diagonal (k = 0) is seeded at d = 0.
-        let notReached = -1 << 30
-        var vF = [Int](repeating: notReached, count: vSize)
-        var vB = [Int](repeating: notReached, count: vSize)
-        vF[offset] = 0
-        vB[offset] = 0
+        var fmin = fmid, fmax = fmid
+        var bmin = bmid, bmax = bmid
 
-        var meetK = 0
-        var found = false
+        // Set initial diagonal values for both forward and backward path.
+        kvdf[offset + fmid] = off1
+        kvdb[offset + bmid] = lim1
 
-        for d in 0...maxD {
-            // Forward step: over the valid diagonals reachable at distance d,
-            // i.e. k in [max(-d, kLo), min(d, kHi)] with parity k ≡ d (mod 2).
-            // Start the stride at the first such k whose parity matches d;
-            // starting at fLo would step through the wrong parity when fLo is
-            // clipped to kLo, and the filter would then drop every diagonal.
-            let fLo = max(-d, kLo)
-            let fHi = min(d, kHi)
-            var fStart = fLo
-            if (fStart - d) % 2 != 0 { fStart += 1 }
-            for k in stride(from: fStart, through: fHi, by: 2) {
-                let idx = offset + k
-                var x: Int
-                if d == 0 {
-                    x = 0  // start at (0,0)
-                } else if k == fLo {
-                    // Leftmost reachable diagonal: only the down (insert)
-                    // predecessor k+1 exists.
-                    x = vF[idx + 1]
-                } else if k == fHi {
-                    // Rightmost reachable diagonal: only the right (delete)
-                    // predecessor k-1 exists.
-                    x = vF[idx - 1] + 1
-                } else {
-                    // Interior: take the furthest of the down and right
-                    // predecessors.
-                    let down = vF[idx + 1]
-                    let right = vF[idx - 1] + 1
-                    x = down >= right ? down : right
-                }
-                var y = x - k
-                while x < N && y < M && old[o0 + x] == new[n0 + y] {
-                    x += 1
-                    y += 1
-                }
-                vF[idx] = x
+        while true {
+            // Extend the forward diagonal domain by one.
+            if fmin > dmin {
+                fmin -= 1
+                kvdf[offset + fmin - 1] = -1
+            } else {
+                fmin += 1
+            }
+            if fmax < dmax {
+                fmax += 1
+                kvdf[offset + fmax + 1] = -1
+            } else {
+                fmax -= 1
             }
 
-            // Backward step: a forward search on the reversed sequences. It
-            // lives on the reversed diagonal k' = N - M - k, where k is the
-            // original diagonal. The reversed grid has the same dimensions
-            // (N x M), so k' ranges over the same clipped bounds. A backward
-            // move in the original grid is a forward move in the reversed
-            // grid. vB[k'] holds the furthest reversed-x reached on the
-            // reversed diagonal k'.
-            let bLo = max(-d, kLo)
-            let bHi = min(d, kHi)
-            var bStart = bLo
-            if (bStart - d) % 2 != 0 { bStart += 1 }
-            for kp in stride(from: bStart, through: bHi, by: 2) {
-                let idx = offset + kp
-                var x: Int
-                if d == 0 {
-                    x = 0  // start at (0,0) in the reversed grid
-                } else if kp == bLo {
-                    x = vB[idx + 1]
-                } else if kp == bHi {
-                    x = vB[idx - 1] + 1
-                } else {
-                    let down = vB[idx + 1]
-                    let right = vB[idx - 1] + 1
-                    x = down >= right ? down : right
-                }
-                var y = x - kp
-                // Extend the reversed snake: compare from the far end.
-                while x < N && y < M
-                    && old[o0 + (N - 1 - x)] == new[n0 + (M - 1 - y)]
-                {
-                    x += 1
-                    y += 1
-                }
-                vB[idx] = x
-            }
-
-            // Check for a meeting. The V values persist across steps, so a
-            // diagonal reached at an earlier step is still valid here. Scan
-            // every grid diagonal: the forward point on diagonal k is at or
-            // past the backward point when vF[k] + vB[N-M-k] >= N. The scan
-            // must visit ALL diagonals (not just one parity): the meeting
-            // diagonal can have either parity, so a by-2 stride from kLo
-            // would skip it whenever kLo's parity differs from the meeting
-            // diagonal's.
-            for k in kLo...kHi {
-                let idx = offset + k
-                let idxB = offset + (N - M - k)
-                if vF[idx] + vB[idxB] >= N {
-                    // Compute the meeting point and snake length inline so
-                    // we can skip degenerate meetings. An empty snake at
-                    // (0,0) or (N,M) makes one recursion the full input,
-                    // causing infinite recursion.
-                    let sx = N - vB[idxB]
-                    let sy = sx - k
-                    if sx < 0 || sx > N || sy < 0 || sy > M { continue }
-                    var len = 0
-                    while sx + len < N && sy + len < M
-                        && old[o0 + sx + len] == new[n0 + sy + len] {
-                        len += 1
+            // Forward loop, high-to-low.
+            var d = fmax
+            while d >= fmin {
+                if kvdf[offset + d - 1] >= kvdf[offset + d + 1] {
+                    var i1 = kvdf[offset + d - 1] + 1
+                    var i2 = i1 - d
+                    while i1 < lim1 && i2 < lim2 && old[i1] == new[i2] {
+                        i1 += 1; i2 += 1
                     }
-                    if len == 0 && (sx == 0 && sy == 0) { continue }
-                    if len == 0 && (sx == N && sy == M) { continue }
-                    meetK = k
-                    found = true
-                    break
+                    kvdf[offset + d] = i1
+                    if odd && bmin <= d && d <= bmax && kvdb[offset + d] <= i1 {
+                        return (i1, i2)
+                    }
+                } else {
+                    var i1 = kvdf[offset + d + 1]
+                    var i2 = i1 - d
+                    while i1 < lim1 && i2 < lim2 && old[i1] == new[i2] {
+                        i1 += 1; i2 += 1
+                    }
+                    kvdf[offset + d] = i1
+                    if odd && bmin <= d && d <= bmax && kvdb[offset + d] <= i1 {
+                        return (i1, i2)
+                    }
                 }
+                d -= 2
             }
-            if found { break }
-        }
 
-        // The middle snake starts at the backward meeting point on diagonal
-        // meetK and extends forward as long as elements match.
-        // The backward furthest point on diagonal k in original coordinates
-        // is x = N - vB[N-M-k].
-        let idxB = offset + (N - M - meetK)
-        let sx = N - vB[idxB]
-        let sy = sx - meetK
-        var len = 0
-        while sx + len < N && sy + len < M && old[o0 + sx + len] == new[n0 + sy + len] {
-            len += 1
+            // Extend the backward diagonal domain by one.
+            if bmin > dmin {
+                bmin -= 1
+                kvdb[offset + bmin - 1] = Int.max
+            } else {
+                bmin += 1
+            }
+            if bmax < dmax {
+                bmax += 1
+                kvdb[offset + bmax + 1] = Int.max
+            } else {
+                bmax -= 1
+            }
+
+            // Backward loop, high-to-low.
+            d = bmax
+            while d >= bmin {
+                if kvdb[offset + d - 1] < kvdb[offset + d + 1] {
+                    var i1 = kvdb[offset + d - 1]
+                    var i2 = i1 - d
+                    while i1 > off1 && i2 > off2 && old[i1 - 1] == new[i2 - 1] {
+                        i1 -= 1; i2 -= 1
+                    }
+                    kvdb[offset + d] = i1
+                    if !odd && fmin <= d && d <= fmax && i1 <= kvdf[offset + d] {
+                        return (i1, i2)
+                    }
+                } else {
+                    var i1 = kvdb[offset + d + 1] - 1
+                    var i2 = i1 - d
+                    while i1 > off1 && i2 > off2 && old[i1 - 1] == new[i2 - 1] {
+                        i1 -= 1; i2 -= 1
+                    }
+                    kvdb[offset + d] = i1
+                    if !odd && fmin <= d && d <= fmax && i1 <= kvdf[offset + d] {
+                        return (i1, i2)
+                    }
+                }
+                d -= 2
+            }
         }
-        return (sx, sy, len)
+    }
+
+    // MARK: - Script reconstruction (xdl_build_script)
+
+    /// Reconstruct the edit script from the changed flags, walking the two
+    /// arrays in lockstep from the end exactly as git's `xdl_build_script`
+    /// does. A line is kept when it is unmarked on its side; a run of
+    /// marked lines on one side (with none on the other) is an insertion or
+    /// deletion.
+    private static func buildScript<E: Hashable>(
+        changed1: [Bool], changed2: [Bool],
+        old: [E], new: [E]
+    ) -> [EditOperation<E>] {
+        var ops: [EditOperation<E>] = []
+        var i1 = old.count, i2 = new.count
+        var keep = 0
+        while i1 > 0 || i2 > 0 {
+            // Advance through kept lines (unmarked on both sides).
+            while i1 > 0 && i2 > 0 && !changed1[i1 - 1] && !changed2[i2 - 1] {
+                i1 -= 1; i2 -= 1; keep += 1
+            }
+            if i1 == 0 && i2 == 0 { break }
+            if keep > 0 { ops.append(.keep(count: keep)); keep = 0 }
+            // Collect the changed group on both sides.
+            var c1 = 0, c2 = 0
+            while i1 > 0 && changed1[i1 - 1] { i1 -= 1; c1 += 1 }
+            while i2 > 0 && changed2[i2 - 1] { i2 -= 1; c2 += 1 }
+            if c1 > 0 { ops.append(.delete(count: c1)) }
+            if c2 > 0 { ops.append(.insert(count: c2)) }
+        }
+        if keep > 0 { ops.append(.keep(count: keep)) }
+        return ops.reversed()
     }
 }
