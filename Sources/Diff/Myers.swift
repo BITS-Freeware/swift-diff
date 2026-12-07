@@ -31,6 +31,30 @@
 
 import Foundation
 
+/// A global, first-seen-order rank over the union of `old` and `new`,
+/// matching git's `minimal_perfect_hash` (xprepare.c `xdl_classify_record`):
+/// one shared classifier is used across both files, so
+/// `rank(old[i]) == rank(new[j])` if and only if `old[i] == new[j]`.
+///
+/// Patience and histogram match lines by this rank, so computing it once
+/// over the whole pair lets both algorithms compare lines in O(1) without
+/// re-hashing the element itself.
+func globalRank<E: Hashable>(old: [E], new: [E]) -> ([Int], [Int]) {
+    var rank: [E: Int] = [:]
+    var next = 0
+    func r(_ e: E) -> Int {
+        if let v = rank[e] { return v }
+        rank[e] = next
+        next += 1
+        return next - 1
+    }
+    var r1 = [Int](repeating: 0, count: old.count)
+    for i in 0..<old.count { r1[i] = r(old[i]) }
+    var r2 = [Int](repeating: 0, count: new.count)
+    for j in 0..<new.count { r2[j] = r(new[j]) }
+    return (r1, r2)
+}
+
 enum Myers {
     /// Compute a minimal edit script transforming `old` into `new`.
     static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
@@ -48,7 +72,11 @@ enum Myers {
 
     // MARK: - Divide et Impera (xdl_recs_cmp)
 
-    private static func rec<E: Hashable>(
+    // Internal so the patience and histogram algorithms can use this as
+    // their classic-diff fallback (git's `xdl_fall_back_diff` runs a fresh
+    // Myers on the sub-range). It writes into the shared changed-flag
+    // arrays at absolute indices, which is exactly the copy-back git does.
+    static func rec<E: Hashable>(
         old: [E], new: [E],
         off1: Int, lim1: Int, off2: Int, lim2: Int,
         kvdf: inout [Int], kvdb: inout [Int],
@@ -196,7 +224,11 @@ enum Myers {
     /// does. A line is kept when it is unmarked on its side; a run of
     /// marked lines on one side (with none on the other) is an insertion or
     /// deletion.
-    private static func buildScript<E: Hashable>(
+    ///
+    /// Internal so the patience and histogram algorithms — which mark the
+    /// same changed-flag arrays directly — can reuse this exact
+    /// reconstruction (git's `xdl_build_script`).
+    static func buildScript<E: Hashable>(
         changed1: [Bool], changed2: [Bool],
         old: [E], new: [E]
     ) -> [EditOperation<E>] {

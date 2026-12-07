@@ -69,8 +69,10 @@ public enum Diff {
         switch algorithm {
         case .myers, .gnu:
             return EditScript(operations: Myers.editScript(old: oldArr, new: newArr))
-        case .patience, .histogram:
-            throw DiffError.notImplemented("\(algorithm.rawValue) edit script")
+        case .patience:
+            return EditScript(operations: Patience.editScript(old: oldArr, new: newArr))
+        case .histogram:
+            return EditScript(operations: Histogram.editScript(old: oldArr, new: newArr))
         }
     }
 
