@@ -62,13 +62,14 @@ public enum Diff {
     public static func editScript<E: Hashable>(
         old: some Collection<E>,
         new: some Collection<E>,
-        algorithm: DiffAlgorithm = .myers
+        algorithm: DiffAlgorithm = .myers,
+        minimal: Bool = false
     ) throws -> EditScript<E> {
         let oldArr = Array(old)
         let newArr = Array(new)
         switch algorithm {
         case .myers, .gnu:
-            return EditScript(operations: Myers.editScript(old: oldArr, new: newArr))
+            return EditScript(operations: Myers.editScript(old: oldArr, new: newArr, minimal: minimal))
         case .patience:
             return EditScript(operations: Patience.editScript(old: oldArr, new: newArr))
         case .histogram:

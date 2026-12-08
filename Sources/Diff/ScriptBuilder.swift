@@ -62,10 +62,17 @@ struct LinePreparation<Line: Hashable> {
     let oldKept: [Int]
     /// The kept new line indices (absolute).
     let newKept: [Int]
+    /// Start of the middle region (after trimming common ends).
+    let start: Int
+    /// End of the middle region in the old file.
+    let oldEnd: Int
+    /// End of the middle region in the new file.
+    let newEnd: Int
 
     /// Trim the ends, classify, decide. Returns the kept line indices.
     static func prepare(old: [Line], new: [Line],
-                        rank0: [Int], rank1: [Int]) -> LinePreparation<Line> {
+                        rank0: [Int], rank1: [Int],
+                        minimal: Bool = false) -> LinePreparation<Line> {
         let n = old.count, m = new.count
         // 1. Trim the ends: count equal lines at the start of both files,
         //    then, among the lines that remain, equal lines at the end.
@@ -94,8 +101,8 @@ struct LinePreparation<Line: Hashable> {
             for i in 0..<n where rank0[i] == target { count += 1 }
             return count
         }
-        let oldLimit = min(rootEstimate(oldMiddle.count), rootCap)
-        let newLimit = min(rootEstimate(newMiddle.count), rootCap)
+        let oldLimit = minimal ? Int.max : min(rootEstimate(oldMiddle.count), rootCap)
+        let newLimit = minimal ? Int.max : min(rootEstimate(newMiddle.count), rootCap)
 
         // 0 = discard, 1 = keep, 2 = investigate
         var oldClass = [Int](repeating: 1, count: n)
@@ -151,18 +158,22 @@ struct LinePreparation<Line: Hashable> {
         }
 
         var decidedOld = oldClass
-        for i in oldMiddle where oldClass[i] == 2 {
-            decidedOld[i] = decide(i, middle: oldMiddle, classes: oldClass)
+        if !minimal {
+            for i in oldMiddle where oldClass[i] == 2 {
+                decidedOld[i] = decide(i, middle: oldMiddle, classes: oldClass)
+            }
         }
         var decidedNew = newClass
-        for j in newMiddle where newClass[j] == 2 {
-            decidedNew[j] = decide(j, middle: newMiddle, classes: newClass)
+        if !minimal {
+            for j in newMiddle where newClass[j] == 2 {
+                decidedNew[j] = decide(j, middle: newMiddle, classes: newClass)
+            }
         }
 
         var oldKept: [Int] = []
         for i in oldMiddle where decidedOld[i] == 1 { oldKept.append(i) }
         var newKept: [Int] = []
         for j in newMiddle where decidedNew[j] == 1 { newKept.append(j) }
-        return LinePreparation(oldKept: oldKept, newKept: newKept)
+        return LinePreparation(oldKept: oldKept, newKept: newKept, start: start, oldEnd: oldEnd, newEnd: newEnd)
     }
 }

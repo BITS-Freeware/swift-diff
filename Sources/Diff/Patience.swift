@@ -23,14 +23,11 @@ enum Patience {
     static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
         let n = old.count, m = new.count
         let (r1, r2) = globalRank(old: old, new: new)
-        let size = n + m + 3
-        var kvdf = [Int](repeating: -1, count: size)
-        var kvdb = [Int](repeating: Int.max, count: size)
         var changed1 = [Bool](repeating: false, count: n)
         var changed2 = [Bool](repeating: false, count: m)
         rec(old: old, new: new, r1: r1, r2: r2,
             line1: 1, count1: n, line2: 1, count2: m,
-            kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
+            changed1: &changed1, changed2: &changed2)
         return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                  old: old, new: new)
     }
@@ -43,7 +40,6 @@ enum Patience {
     private static func rec<E: Hashable>(
         old: [E], new: [E], r1: [Int], r2: [Int],
         line1: Int, count1: Int, line2: Int, count2: Int,
-        kvdf: inout [Int], kvdb: inout [Int],
         changed1: inout [Bool], changed2: inout [Bool]
     ) {
         // Trivial case: one side is empty -> the rest of the other is all
@@ -75,14 +71,12 @@ enum Patience {
                                map: map, first: first,
                                line1: line1, count1: count1,
                                line2: line2, count2: count2,
-                               kvdf: &kvdf, kvdb: &kvdb,
                                changed1: &changed1, changed2: &changed2)
         } else {
             // fall_back_to_classic_diff: a fresh Myers on this range.
-            Myers.rec(old: old, new: new,
+            MyersSearch.rec(old: old, new: new,
                       off1: line1 - 1, lim1: line1 - 1 + count1,
                       off2: line2 - 1, lim2: line2 - 1 + count2,
-                      kvdf: &kvdf, kvdb: &kvdb,
                       changed1: &changed1, changed2: &changed2)
         }
     }
@@ -93,7 +87,6 @@ enum Patience {
         old: [E], new: [E], r1: [Int], r2: [Int],
         map: HashMap, first: HashMap.Entry,
         line1: Int, count1: Int, line2: Int, count2: Int,
-        kvdf: inout [Int], kvdb: inout [Int],
         changed1: inout [Bool], changed2: inout [Bool]
     ) {
         let end1 = line1 + count1, end2 = line2 + count2
@@ -121,7 +114,6 @@ enum Patience {
                 rec(old: old, new: new, r1: r1, r2: r2,
                     line1: l1, count1: next1 - l1,
                     line2: l2, count2: next2 - l2,
-                    kvdf: &kvdf, kvdb: &kvdb,
                     changed1: &changed1, changed2: &changed2)
             }
 

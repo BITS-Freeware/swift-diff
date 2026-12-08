@@ -103,7 +103,8 @@ struct MyersTests {
 
     @Test func minimalOnRandomPairs() {
         // M1 "Done when": the minimality property holds for 10,000 seeded
-        // random pairs, and applying every edit script gives back the new
+        // random pairs (decision 0002: minimal mode is the one that is
+        // minimal), and applying every edit script gives back the new
         // sequence.
         var rng = SeededRNG(seed: 0x5EED_2026_1205)
         for _ in 0..<10_000 {
@@ -112,7 +113,7 @@ struct MyersTests {
             let old = (0..<n).map { _ in Int.random(in: 0...8, using: &rng) }
             let new = (0..<m).map { _ in Int.random(in: 0...8, using: &rng) }
 
-            let fast = Myers.editScript(old: old, new: new)
+            let fast = Myers.editScript(old: old, new: new, minimal: true)
             let fastDist = Self.scriptDistance(fast)
             let refDist = ReferenceDiff.editDistance(old: old, new: new)
 
@@ -134,7 +135,7 @@ struct MyersTests {
             let old = (0..<n).map { _ in Int.random(in: 0...5, using: &rng) }
             let new = (0..<m).map { _ in Int.random(in: 0...5, using: &rng) }
 
-            let fast = Myers.editScript(old: old, new: new)
+            let fast = Myers.editScript(old: old, new: new, minimal: true)
             let fastDist = Self.scriptDistance(fast)
             let refDist = ReferenceDiff.editDistance(old: old, new: new)
 
@@ -152,5 +153,53 @@ struct MyersTests {
         #expect(Self.scriptDistance(try Diff.editScript(old: [1,2,3], new: [1,9,3]).operations) == 2)
         // "abc" -> "def": 6
         #expect(Self.scriptDistance(try Diff.editScript(old: [1,2,3], new: [4,5,6]).operations) == 6)
+    }
+}
+
+@Suite("Myers count vectors")
+struct MyersCountVectorsTests {
+    @Test func myersCountVectors() throws {
+        // Decision 0002: default mode (spec §2+§3) matches git's changed
+        // count; minimal mode (spec §3b) matches git's minimum, for every
+        // pair in the fixture.
+        let url = try #require(
+            Bundle.module.url(forResource: "myers-counts", withExtension: "json", subdirectory: "Fixtures"),
+            "myers-counts.json not found in the bundle"
+        )
+        let data = try Data(contentsOf: url)
+        struct Pair: Decodable {
+            let old: [Int]
+            let new: [Int]
+            let changed: Int
+            let minimal: Int
+        }
+        struct FilePayload: Decodable {
+            let pairs: [Pair]
+        }
+        let payload = try JSONDecoder().decode(FilePayload.self, from: data)
+        var failures: [String] = []
+        for (index, pair) in payload.pairs.enumerated() {
+            let def = Myers.editScript(old: pair.old, new: pair.new)
+            let defChanged = def.reduce(0) { acc, op in
+                switch op {
+                case .keep: return acc
+                case .insert(let c), .delete(let c): return acc + c
+                }
+            }
+            let min = Myers.editScript(old: pair.old, new: pair.new, minimal: true)
+            let minChanged = min.reduce(0) { acc, op in
+                switch op {
+                case .keep: return acc
+                case .insert(let c), .delete(let c): return acc + c
+                }
+            }
+            if defChanged != pair.changed {
+                failures.append("pair \(index): default mode changed \(defChanged), expected \(pair.changed)")
+            }
+            if minChanged != pair.minimal {
+                failures.append("pair \(index): minimal mode changed \(minChanged), expected \(pair.minimal)")
+            }
+        }
+        #expect(failures.isEmpty)
     }
 }
