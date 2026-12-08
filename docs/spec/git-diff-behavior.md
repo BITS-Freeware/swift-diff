@@ -130,6 +130,30 @@ For cost `c = 1, 2, 3, …`:
 `maxCost` is `r(n1 + n2 + 3)` with `r` from section 2, where `n1` and `n2` are
 the numbers of kept lines, but never less than 256.
 
+### 3a. git's default Myers is not always minimal
+
+Sections 2 and 3 are what git does by default, and they do not always find
+the fewest changed lines. Step 3 of section 2 can discard a line that the
+minimal answer would keep. On short random inputs this happens about once in
+2,500 pairs. For example, old `0 6 4 2 2 2 0 1 2 2 3 3 7 3` and new
+`6 6 0 4 8 4 0 6 8 0 4 8 0` (one number per line) give 21 changed lines in
+git, but 19 is the minimum.
+
+### 3b. Minimal mode
+
+Minimal mode always finds the fewest changed lines:
+- In section 2, the limit is infinite, so no line is "to investigate". Lines
+  that occur nowhere in the other file are still discarded, which never costs
+  a match.
+- In section 3, the top-level call starts with `needMin` true, so steps 5 and
+  6 never run.
+
+`Tests/Fixtures/myers-counts.json` records git's changed-line count
+(`changed`) and the minimum (`minimal`) for 1,008 random pairs. It includes
+every pair found in a 20,000-pair search where the two differ. Both modes,
+written from sections 2, 3, and 3b, reproduce every count. That was checked
+with a separate model before this section was written.
+
 ## 4. Patience
 
 Patience works on 1-based line ranges of the whole files and marks lines
