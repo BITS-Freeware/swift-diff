@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (Patience and histogram), restarted by the "How to do M3" steps in ROADMAP.md.
-- **Last done:** M3 step 2 — Myers rewritten from spec §3 in a new `MyersSearch.swift` (recursive box search with needMin, good-snake heuristic, cost limit); `Myers.swift` is now the public entry point only; `Diff.editScript` and the internal Myers entry point take `minimal: Bool = false`; `MyersTests.swift` checks every pair in `myers-counts.json` (default == git changed, minimal == git minimal), and the 10,000-pair M1 minimality property now runs in minimal mode. All 21 tests green; `scripts/check.sh` OK.
-- **Next step:** M3 step 3 — rewrite patience (spec §4) in a new file, delete `Patience.swift`, fall back via the new Myers path on sub-range.
+- **Last done:** M3 step 3 — patience rewritten from spec §4 in `PatienceSearch.swift` (enum `PatienceSearch`, fallback calls `Myers.flags` on the sub-range, spec §2 preparaton included); `Myers.swift` now exposes `Myers.flags` used by the fallback; `Patience.swift` deleted. 21 tests green, check.sh OK.
+- **Next step:** M3 step 4 — compaction (spec §6): run on the flags of every algorithm before the builder; unit-test indent measure / split score / slide rules; then remove the six repeated-lines lines from expected-failures.txt.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,7 @@
 
 ## Log
 
+- 2026-12-08: M3 step 3 — patience rewritten from spec §4; fallback uses the new Myers.flags path; patience/histogram fixtures green.
 - 2026-12-08: M3 step 2 — MyersSearch rewritten per spec §3/§3b; minimal mode threaded through builder + Myers; count-vectors suite added; M1 property switched to minimal; 21 tests green.
 - 2026-12-08: decision 0002 (Myers default follows git; minimal mode for the M1 property); git count vectors added; step 2 unblocked.
 - 2026-12-08: M3 step 2 blocked on maintainer decision (minimality vs git-faithful kept-only search); 5/10000 minimalOnRandomPairs pairs fail only with the uncommitted spec-faithful rewrite; all fixtures still green.
