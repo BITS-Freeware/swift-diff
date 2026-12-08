@@ -3,19 +3,15 @@
 // Produces a minimal edit script (keep/insert/delete) transforming `old`
 // into `new`.
 //
-// This is a faithful port of git's xdiff (xdiffi.c, `xdl_recs_cmp`,
-// `xdl_split` and `xdl_build_script`), which is the algorithm
-// `git diff --diff-algorithm=myers` uses. Matching it exactly — including
-// the common prefix/suffix shrink at each recursion level, the
-// parity-selected inline meeting test, the high-to-low diagonal iteration,
-// and the changed-flag reconstruction of the script — is what makes the
-// edit script (and hence the rendered hunks) byte-for-byte identical to
-// git's.
+// Myers O(ND) with linear space, per the algorithm in the spec and
+// Myers' paper. The changed-flag reconstruction is in ScriptBuilder.swift
+// (spec section 5). The rewrite of this file from the spec is step 2; this
+// version is what the fixture suites were built against.
 //
 // The recursion marks which lines are "changed" (deleted or inserted). The
-// kept lines are the unmarked ones. `buildScript` then walks the two
-// changed-flag arrays the way git's `xdl_build_script` does and emits
-// keep/insert/delete groups.
+// kept lines are the unmarked ones. `ScriptBuilder.buildScript` then
+// walks the two changed-flag arrays and emits keep/insert/delete groups
+// (spec section 5).
 //
 // Coordinates are absolute indices into `old`/`new` (off1/lim1 for old,
 // off2/lim2 for new). The diagonal coordinate is d = i1 - i2, which ranges
@@ -66,8 +62,8 @@ enum Myers {
         var changed2 = [Bool](repeating: false, count: m)
         rec(old: old, new: new, off1: 0, lim1: n, off2: 0, lim2: m,
             kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
-        return buildScript(changed1: changed1, changed2: changed2,
-                           old: old, new: new)
+        return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
+                                           old: old, new: new)
     }
 
     // MARK: - Divide et Impera (xdl_recs_cmp)
@@ -217,39 +213,4 @@ enum Myers {
         }
     }
 
-    // MARK: - Script reconstruction (xdl_build_script)
-
-    /// Reconstruct the edit script from the changed flags, walking the two
-    /// arrays in lockstep from the end exactly as git's `xdl_build_script`
-    /// does. A line is kept when it is unmarked on its side; a run of
-    /// marked lines on one side (with none on the other) is an insertion or
-    /// deletion.
-    ///
-    /// Internal so the patience and histogram algorithms — which mark the
-    /// same changed-flag arrays directly — can reuse this exact
-    /// reconstruction (git's `xdl_build_script`).
-    static func buildScript<E: Hashable>(
-        changed1: [Bool], changed2: [Bool],
-        old: [E], new: [E]
-    ) -> [EditOperation<E>] {
-        var ops: [EditOperation<E>] = []
-        var i1 = old.count, i2 = new.count
-        var keep = 0
-        while i1 > 0 || i2 > 0 {
-            // Advance through kept lines (unmarked on both sides).
-            while i1 > 0 && i2 > 0 && !changed1[i1 - 1] && !changed2[i2 - 1] {
-                i1 -= 1; i2 -= 1; keep += 1
-            }
-            if i1 == 0 && i2 == 0 { break }
-            if keep > 0 { ops.append(.keep(count: keep)); keep = 0 }
-            // Collect the changed group on both sides.
-            var c1 = 0, c2 = 0
-            while i1 > 0 && changed1[i1 - 1] { i1 -= 1; c1 += 1 }
-            while i2 > 0 && changed2[i2 - 1] { i2 -= 1; c2 += 1 }
-            if c1 > 0 { ops.append(.delete(count: c1)) }
-            if c2 > 0 { ops.append(.insert(count: c2)) }
-        }
-        if keep > 0 { ops.append(.keep(count: keep)) }
-        return ops.reversed()
-    }
 }

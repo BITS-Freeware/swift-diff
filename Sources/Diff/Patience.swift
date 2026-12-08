@@ -31,7 +31,7 @@ enum Patience {
         rec(old: old, new: new, r1: r1, r2: r2,
             line1: 1, count1: n, line2: 1, count2: m,
             kvdf: &kvdf, kvdb: &kvdb, changed1: &changed1, changed2: &changed2)
-        return Myers.buildScript(changed1: changed1, changed2: changed2,
+        return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                  old: old, new: new)
     }
 
