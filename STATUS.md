@@ -3,7 +3,7 @@
 - **Current milestone:** M3 (Patience and histogram), restarted by the "How to do M3" steps in ROADMAP.md.
 - **Last done:** M3 step 1 — spec §5 builder + spec §2 preparation committed in `ScriptBuilder.swift` (f3e3ce9).
 - **Next step:** M3 step 2 — rewrite Myers (spec §3) as a new file; delete Myers.swift. **Blocked on a maintainer decision:** see below.
-- **Blocked on:** the M3 step 2 minimality-vs-git-faithfulness conflict (below).
+- **Blocked on:** PR #3 (open by Mahler: "Settle Myers minimality for M3 step 2 and add git count vectors") — settles the minimality question (default mode follows git; minimal mode is what M1 property checks), calls pair A an implementation slip, and adds git count vectors as fixture. Awaiting Mahler's review/merge.
 
 ## Needs the Maintainer
 
