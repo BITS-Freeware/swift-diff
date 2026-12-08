@@ -12,7 +12,7 @@ let package = Package(
             name: "DiffTests",
             dependencies: ["Diff"],
             path: "Tests",
-            resources: [.copy("Fixtures")],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )
