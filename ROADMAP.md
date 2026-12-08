@@ -24,6 +24,20 @@ Done when: every Myers fixture's unified and context output matches byte for byt
 Patience diff and git's histogram diff, each falling back as git does.
 Done when: every patience and histogram fixture matches byte for byte.
 
+### How to do M3
+
+**Why the six `repeated-lines` fixtures fail.** The fixtures are right: git gives the same output for all three algorithms on that pair (checked with git 2.43 and 2.54). The library is missing a step. After any algorithm, git runs a compaction pass that slides each block of changed lines up or down to a preferred place (with the indent heuristic, on by default). This library has no such pass. Myers matched its fixtures only because Myers happens to leave the blocks where compaction would put them; patience and histogram put the insertion at the top, and git moves it to the bottom. The old reason in `expected-failures.txt` ("legitimately different") was wrong.
+
+**The license rule comes first.** `Myers.swift` and `Patience.swift` were ported from git's LGPL code, which can't ship under MIT (decision 0001). The maintainer chose to keep MIT and rewrite them. From now on, never open git's source code. Work only from `docs/spec/git-diff-behavior.md`, Myers' 1986 paper, Bram Cohen's patience description, and the fixtures. If the specification and a fixture disagree, trust the fixture and correct the specification in prose.
+
+Steps, one pull request each, `scripts/check.sh` green on every push:
+1. **Rewrite the flags-to-script builder** (spec section 5) and the line preparation (section 2) in a new file, with their own unit tests. Each algorithm should produce `changedOld`/`changedNew` flags and call the new builder.
+2. **Rewrite Myers** (spec section 3) in a new file and delete `Myers.swift`. All Myers, GNU, and M1 property tests must still pass. If a fixture changes, compare its edit script with the fixture's hunks and fix the step the spec names; never add a Myers fixture to `expected-failures.txt`.
+3. **Rewrite patience** (spec section 4) and delete `Patience.swift`. Its fallback calls the new Myers path on the sub-range.
+4. **Add compaction** (spec section 6) as its own file. Run it on the flags of every algorithm before the builder, old file first, then new. Unit-test the indent measure, the split score, and the slide rules on small inputs, including one with blank lines and indentation. Then remove the six `repeated-lines` lines from `expected-failures.txt`.
+5. **More slider fixtures.** Add input pairs under `Tests/Fixtures/` for the cases compaction decides: an inserted function between two functions with blank lines, an indented block added inside another, a repeated line at the start and at the end of the file, and a change next to the file's start and end. Generate them with `scripts/gen-fixtures.sh`, using the git that made the other fixtures, and make them pass.
+6. **Close M3:** `expected-failures.txt` holds no patience or histogram case. Update STATUS and start M4.
+
 ## M4: Patch parsing and applying
 Parse unified and context patches (including git's extended headers for renames, modes and new or deleted files, read and kept but not acted on), apply them to text with exact matching first, then offsets and fuzz like `patch`, and report rejected hunks. Reverse patches.
 Done when: every fixture's patch applies to its old text and gives its new text, the reverse property holds for 10,000 seeded random pairs, and tests cover offsets, fuzz, rejects and malformed patches.
