@@ -268,6 +268,43 @@ indent at 200.
 **Comparing two scores** A and B: `60 × sign(A.indentSum − B.indentSum) +
 (A.penalty − B.penalty)`; negative means A is better.
 
+**Keeping the two files in step.** Number the groups of each file 0, 1, 2,
+… in order, counting the empty ones. Groups with the same number correspond.
+Keep the current group's number, `k`, as you work. A slide up moves the
+unchanged line before the group to its end, so the group becomes group
+`k - 1`. Re-read its start and end from the flags, because it may have
+absorbed changed lines before it. A slide down makes it group `k + 1`, the
+same way. "The other file's corresponding group" is always the other file's
+group number `k`, found again from the other file's flags. After placing a
+group, go on to group `k + 1`. Don't keep a separate pointer into the other
+file; compute its group `k` when you need it.
+
+**Worked example: `repeated-lines` with patience.** Old is `x y x y x y x`
+and new is `x y x y x y x y x`, one letter per line, and the last line of each
+has no newline. Patience marks new lines 0 and 1 as inserted. Compaction does
+nothing to the old file, which has no changed lines. In the new file:
+1. The group is new `[0, 2)`, group number 0. It can't slide up because it
+   starts the file, so `earliestEnd` is 2. Old group 0 is empty.
+2. Slide down: line 0 equals line 2, giving `[1, 3)` as group 1. Line 1
+   equals line 3, giving `[2, 4)`, and so on, through `[6, 8)` as group 6.
+   It stops there because line 6 (`x` with a newline) differs from line 8
+   (`x` without one). Old groups 1 to 6 are all empty, so `endMatchingOther`
+   stays unset.
+3. The indent heuristic tries ends `max(2, 8 - 2 - 1, 8 - 100) = 5` through
+   8. Every line has indent 0 and there are no blank lines, so every score
+   is `indentSum 0, penalty 0`. With "less than or equal" the last
+   candidate wins, so the end is 8 and the group stays at `[6, 8)`.
+4. Changed new lines are 6 and 7: git's hunk `@@ -4,4 +4,6 @@` with
+   `+x` and `+y` after `y x y`.
+
+Myers reaches the same place by another route: it already marks new lines 6
+and 7.
+
+`Tests/Fixtures/compaction-vectors.json` holds 400 pairs, made of blank lines,
+braces, and indented lines, with git's final changed lines for each
+algorithm. A separate model of sections 2, 3, and 6 reproduces every Myers
+entry there, and compaction moves something in 62 of them.
+
 ## 7. Histogram
 
 `Sources/Diff/Histogram.swift` follows JGit's histogram diff, which is under
