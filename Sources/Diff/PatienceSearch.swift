@@ -1,24 +1,14 @@
-// Patience diff, a faithful port of git's xdiff `xpatience.c`.
-//
-// Patience recursively finds the longest common sequence of *unique* lines
-// (lines that appear exactly once in each file within the current range),
-// anchors on that sequence, and recurses on the sub-ranges between the
-// anchors. When a range has no unique common line it falls back to the
-// classic Myers diff (git's `fall_back_to_classic_diff` -> `xdl_fall_back_diff`).
-//
-// Like git, the recursion marks which lines are "changed" (deleted or
-// inserted) directly in the shared changed-flag arrays; the kept lines are
-// the unmarked ones. `Myers.buildScript` then reconstructs the script the
-// way git's `xdl_build_script` does, so the output is byte-for-byte
-// identical to `git diff --diff-algorithm=patience`.
-//
-// Lines are matched by their global rank (`globalRank`), which equals
-// git's `minimal_perfect_hash`: `rank(old[i]) == rank(new[j])` iff
-// `old[i] == new[j]`.
+// Patience diff (spec §4): recursively find the longest common sequence of
+// unique lines, anchor on it, and recurse on the sub-ranges between the
+// anchors. Where no unique common line exists, fall back to the Myers path
+// (spec §3, with §2 preparation) on this range. The recursion marks which
+// lines are changed directly in shared changed-flag arrays; `ScriptBuilder`
+// turns the flags into the edit script. Written from the behavior spec
+// (docs/spec/git-diff-behavior.md §4); not a port of git's code.
 
 import Foundation
 
-enum Patience {
+enum PatienceSearch {
     /// Compute the patience edit script transforming `old` into `new`.
     static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
         let n = old.count, m = new.count
@@ -37,7 +27,7 @@ enum Patience {
     /// `line1`/`line2` are 1-based (git convention); `count1`/`count2` are
     /// the number of lines in each range. Writes into the shared changed
     /// arrays at absolute (0-based) indices.
-    private static func rec<E: Hashable>(
+    static func rec<E: Hashable>(
         old: [E], new: [E], r1: [Int], r2: [Int],
         line1: Int, count1: Int, line2: Int, count2: Int,
         changed1: inout [Bool], changed2: inout [Bool]
@@ -73,17 +63,21 @@ enum Patience {
                                line2: line2, count2: count2,
                                changed1: &changed1, changed2: &changed2)
         } else {
-            // fall_back_to_classic_diff: a fresh Myers on this range.
-            MyersSearch.rec(old: old, new: new,
-                      off1: line1 - 1, lim1: line1 - 1 + count1,
-                      off2: line2 - 1, lim2: line2 - 1 + count2,
-                      changed1: &changed1, changed2: &changed2)
+            // fall_back_to_classic_diff: spec §4 step 4 — the Myers path
+            // (§2 preparation + §3 search) on this range as if it were two
+            // whole files, then copy the flags back.
+            let a = line1 - 1, b = line2 - 1
+            let subOld = Array(old[a ..< a + count1])
+            let subNew = Array(new[b ..< b + count2])
+            let (subChanged1, subChanged2) = Myers.flags(old: subOld, new: subNew)
+            for (t, v) in subChanged1.enumerated() where v { changed1[a + t] = true }
+            for (t, v) in subChanged2.enumerated() where v { changed2[b + t] = true }
         }
     }
 
     // MARK: - Walking the common sequence (walk_common_sequence)
 
-    private static func walkCommonSequence<E: Hashable>(
+    static func walkCommonSequence<E: Hashable>(
         old: [E], new: [E], r1: [Int], r2: [Int],
         map: HashMap, first: HashMap.Entry,
         line1: Int, count1: Int, line2: Int, count2: Int,
@@ -131,14 +125,14 @@ enum Patience {
     }
 
     // match(map, line1, line2): the two 1-based lines have the same rank.
-    private static func match(_ r1: [Int], _ r2: [Int], _ line1: Int, _ line2: Int) -> Bool {
+    static func match(_ r1: [Int], _ r2: [Int], _ line1: Int, _ line2: Int) -> Bool {
         r1[line1 - 1] == r2[line2 - 1]
     }
 }
 
 // MARK: - Unique-line hashmap (fill_hashmap + find_longest_common_sequence)
 
-extension Patience {
+extension PatienceSearch {
     /// The unique-line hashmap for a range, mirroring git's `struct hashmap`.
     ///
     /// `line1`/`line2` are 1-based; `count1`/`count2` the range sizes. A

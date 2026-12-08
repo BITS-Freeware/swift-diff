@@ -71,7 +71,7 @@ public enum Diff {
         case .myers, .gnu:
             return EditScript(operations: Myers.editScript(old: oldArr, new: newArr, minimal: minimal))
         case .patience:
-            return EditScript(operations: Patience.editScript(old: oldArr, new: newArr))
+            return EditScript(operations: PatienceSearch.editScript(old: oldArr, new: newArr))
         case .histogram:
             return EditScript(operations: Histogram.editScript(old: oldArr, new: newArr))
         }

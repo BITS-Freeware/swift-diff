@@ -8,7 +8,11 @@ enum Myers {
     /// Compute an edit script transforming `old` into `new`.
     /// `minimal` selects spec §3b minimal mode (no investigate lines, the
     /// top-level search always needs the minimum).
-    static func editScript<E: Hashable>(old: [E], new: [E], minimal: Bool = false) -> [EditOperation<E>] {
+    /// Flags (changed1, changed2) for `old`/`new` — the §2 preparation plus
+    /// the §3 search. Shared by `editScript` and the patience fallback (spec
+    /// §4 step 4: run the Myers path on this range, as if the range were
+    /// two whole files).
+    static func flags<E: Hashable>(old: [E], new: [E], minimal: Bool = false) -> ([Bool], [Bool]) {
         let n = old.count, m = new.count
         let (rank0, rank1) = globalRank(old: old, new: new)
         let prep = LinePreparation<E>.prepare(old: old, new: new, rank0: rank0, rank1: rank1,
@@ -37,7 +41,14 @@ enum Myers {
         // Map kept-index flags back to absolute line numbers.
         for (t, i) in keptOld.enumerated() where keptChanged1[t] { changed1[i] = true }
         for (t, j) in keptNew.enumerated() where keptChanged2[t] { changed2[j] = true }
+        return (changed1, changed2)
+    }
 
+    /// Compute an edit script transforming `old` into `new`.
+    /// `minimal` selects spec §3b minimal mode (no investigate lines, the
+    /// top-level search always needs the minimum).
+    static func editScript<E: Hashable>(old: [E], new: [E], minimal: Bool = false) -> [EditOperation<E>] {
+        let (changed1, changed2) = flags(old: old, new: new, minimal: minimal)
         return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                          old: old, new: new)
     }
