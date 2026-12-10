@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (Patience and histogram), restarted by the "How to do M3" steps in ROADMAP.md.
-- **Last done:** M3 step 4 substep 3 — the compaction group walk (spec §6): one group number `k` in step across both files, slide up/down, `earliestEnd`/`endMatchingOther`, final placement (stay / align with other / indent-heuristic candidate scan); pass runs twice (old then new). 44 of 62 baseline Myers vectors now match git; expected-failures shrunk to 18. 39 tests green, check.sh OK.
-- **Next step:** M3 step 4 substep 4 — debug the 18 remaining Myers vectors: print the steps for one failing pair and compare with the spec by hand (don't probe the `repeated-lines` fixtures). Then substep 5: turn on patience, then histogram step 3; remove the six `repeated-lines` lines from `expected-failures.txt`.
+- **Last done:** M3 step 4 (all substeps) — compaction pass (spec §6) implemented and wired into the main diff path for the three git algorithms (myers, patience, histogram) on line-based diffs; GNU diff excluded. All 400 compaction vectors match git for every algorithm; the six `repeated-lines` fixtures now pass and are removed from `expected-failures.txt` (now empty). 39 tests green, check.sh OK.
+- **Next step:** M3 step 5 — more slider fixtures: add input pairs under `Tests/Fixtures/` for the cases compaction decides (inserted function between two functions with blank lines, indented block added inside another, a repeated line at the start and end of the file, a change next to the file's start and end), generated with `scripts/gen-fixtures.sh`, and make them pass. Then step 6: close M3.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,8 @@
 
 ## Log
 
+- 2026-12-10: M3 step 4 substep 5 — compaction wired into the main diff path (myers/patience/histogram, line-based, not GNU); six repeated-lines fixtures pass and are removed from expected-failures.txt (now empty); vector test checks all three algorithms; 39 tests green; pushed ec508bd.
+- 2026-12-10: M3 step 4 substep 4 — repeat the slide cycle until the group's size is stable; all 400 Myers vectors match git; 39 tests green; pushed b8b829d.
 - 2026-12-09: M3 step 4 substep 3 — compaction group walk (spec §6); 44/62 Myers vectors now match git; expected-failures shrunk to 18; 39 tests green; pushed e67c400.
 - 2026-12-09: M3 step 4 substep 2 — indent measure + split score (spec §6) with 17 unit tests; run still a no-op; 39 tests green; pushed 2444bd6.
 - 2026-12-09: M3 step 4 substep 1 — compaction test over the vectors (Myers baseline, 62 expected failures); pushed 2e68e07.
