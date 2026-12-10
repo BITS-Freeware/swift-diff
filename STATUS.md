@@ -1,17 +1,20 @@
 # Status
 
-- **Current milestone:** M5 (Words and characters). Word diff (plain and porcelain) is implemented and matches git byte for byte on all fixtures and a 40-case probe. 80 tests green, check.sh OK.
-- **Last done:** M5 — word diff (WordDiff.swift, WordDiffRenderer.swift): line diff → hunks → per-region word diff with git's pairing rules (positional when the pair shares a word, cross-position otherwise, last-deletion/first-insertion for the remainder). Leading whitespace of the first inserted line prints bare (plain) or as context (porcelain). Fixtures generated for every case. 80 tests green.
-- **Next step:** M6 — performance benchmark (100,000-line files, 1% and 30% changes, all algorithms, recorded in docs/PERF.md) with a quick mode in scripts/check.sh and an edit-distance cap option.
+- **Current milestone:** M7 (Documentation and 0.1.0). README API guide, CHANGELOG.md, and verified examples done; tag v0.1.0 pushed. M7 Done when met.
+- **Last done:** M7 — README API guide with examples verified by tests, CHANGELOG.md, tag v0.1.0 pushed. 86 tests green, check.sh OK.
+- **Next step:** none — all milestones complete.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Nothing.
+- Move to BITS-Freeware when ready.
 
 ## Log
 
+- 2026-12-10: M7 done — README API guide, CHANGELOG.md, verified examples, tag v0.1.0 pushed; 86 tests green; pushed 449e1cb.
+- 2026-12-10: M6 done — DiffBench (100k lines, 1%/30% changes, all algorithms), docs/PERF.md, quick mode in check.sh; 80 tests green; pushed c966d8f.
 - 2026-12-10: M5 done — word diff (plain + porcelain) matching git byte for byte; pairing rules reverse-engineered from probes; fixtures generated for every case; 80 tests green; pushed a28bc4e.
+
 - 2026-12-10: M4 done — patch applier (offset/fuzz/reject/reverse) + parser fixes (scalar terminators for CRLF, GNU-context `\ No newline` markers, context-anchored rebuild, empty-patch no-op); every fixture patch applies to old and gives new, reverse property holds for 10,000 seeded pairs; 69 tests green; pushed 89bbc9e.
 - 2026-12-10: M3 done — step 5 slider fixtures (inserted-function, indented-block, repeated-start-end, change-at-boundaries) generated and passing; step 6 closed M3 (expected-failures.txt empty); 39 tests green; pushed 0dcaf66.
 - 2026-12-10: M3 step 4 substep 5 — compaction wired into the main diff path (myers/patience/histogram, line-based, not GNU); six repeated-lines fixtures pass and are removed from expected-failures.txt (now empty); vector test checks all three algorithms; 39 tests green; pushed ec508bd.
