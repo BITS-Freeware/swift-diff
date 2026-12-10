@@ -67,6 +67,41 @@ public enum Diff {
     ) throws -> EditScript<E> {
         let oldArr = Array(old)
         let newArr = Array(new)
+        // Compaction (spec §6) is a line-based pass: the indent heuristic
+        // reads line text, so it only applies to String (line) diffs, and
+        // only to the three git algorithms (not GNU diff). For those it runs
+        // after the algorithm's flags and before the script is built.
+        if E.self == String.self, algorithm != .gnu {
+            let oldLines = oldArr as! [String]
+            let newLines = newArr as! [String]
+            // EditOperation's cases carry only Ints, so a String script and
+            // an E script are structurally identical; map to retype.
+            func retype(_ ops: [EditOperation<String>]) -> [EditOperation<E>] {
+                ops.map { op in
+                    switch op {
+                    case .keep(let c): return .keep(count: c)
+                    case .insert(let c): return .insert(count: c)
+                    case .delete(let c): return .delete(count: c)
+                    }
+                }
+            }
+            switch algorithm {
+            case .myers:
+                var (c1, c2) = Myers.flags(old: oldLines, new: newLines, minimal: minimal)
+                Compaction.run(old: oldLines, new: newLines, changed1: &c1, changed2: &c2)
+                return EditScript(operations: retype(ScriptBuilder.buildScript(changed1: c1, changed2: c2, old: oldLines, new: newLines)))
+            case .patience:
+                var (c1, c2) = PatienceSearch.flags(old: oldLines, new: newLines)
+                Compaction.run(old: oldLines, new: newLines, changed1: &c1, changed2: &c2)
+                return EditScript(operations: retype(ScriptBuilder.buildScript(changed1: c1, changed2: c2, old: oldLines, new: newLines)))
+            case .histogram:
+                var (c1, c2) = Histogram.flags(old: oldLines, new: newLines)
+                Compaction.run(old: oldLines, new: newLines, changed1: &c1, changed2: &c2)
+                return EditScript(operations: retype(ScriptBuilder.buildScript(changed1: c1, changed2: c2, old: oldLines, new: newLines)))
+            case .gnu:
+                break
+            }
+        }
         switch algorithm {
         case .myers, .gnu:
             return EditScript(operations: Myers.editScript(old: oldArr, new: newArr, minimal: minimal))

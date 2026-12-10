@@ -15,14 +15,16 @@ struct CompactionVectorsTests {
 
     // Which algorithms this test checks. Substep 1 starts with Myers only;
     // substep 5 turns on patience, then histogram.
-    static let algorithms: [String] = ["myers"]
+    static let algorithms: [String] = ["myers", "patience", "histogram"]
 
     // Vectors that still fail, by algorithm: the vector index. The test
     // passes only when the set of actually-failing vectors equals this set.
     // The repeat-until-stable group walk (substep 3) now matches git on all
-    // 400 Myers vectors, so the set is empty.
+    // 400 Myers vectors.
     static let expectedFailures: [String: Set<Int>] = [
         "myers": [],
+        "patience": [],
+        "histogram": [],
     ]
 
     struct Vector: Decodable {

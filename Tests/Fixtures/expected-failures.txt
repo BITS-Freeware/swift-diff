@@ -1,9 +1,4 @@
 # Cases that fail fixture conformance, one per line: <case>/<file>: <reason>
 # The harness fails if a listed case starts passing (list only shrinks).
-# M3: the library has no compaction pass yet (ROADMAP "How to do M3", step 4).
-repeated-lines/git-unified-histogram-U0.txt: no compaction pass: the insertion stays at the top
-repeated-lines/git-unified-histogram-U10.txt: no compaction pass: the insertion stays at the top
-repeated-lines/git-unified-histogram-U3.txt: no compaction pass: the insertion stays at the top
-repeated-lines/git-unified-patience-U0.txt: no compaction pass: the insertion stays at the top
-repeated-lines/git-unified-patience-U10.txt: no compaction pass: the insertion stays at the top
-repeated-lines/git-unified-patience-U3.txt: no compaction pass: the insertion stays at the top
+# M3: the compaction pass (spec §6) is implemented and wired into the main
+# diff path; every fixture now passes, so this list is empty.
