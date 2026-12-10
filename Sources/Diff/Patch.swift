@@ -88,7 +88,22 @@ public enum PatchParser {
     /// `rename from`/`rename to`, `similarity index`) are read and kept but not
     /// acted on.
     public static func parse(_ text: String) throws -> Patch {
-        let lines = splitLines(text)
+        // Patch files are line-oriented and conventionally end with a newline.
+        // A patch whose final line lacks one (e.g. a Swift string literal)
+        // would otherwise lose that line's terminator, so normalize it.
+        //
+        // Check the last *scalar*, not `hasSuffix("\n")`: a CRLF terminator is
+        // a single Character, so `hasSuffix("\n")` is false for a CRLF file
+        // even though its final scalar is LF. Testing the scalar catches both
+        // LF- and CRLF-terminated text and avoids appending a spurious line.
+        let endsWithNewline = text.unicodeScalars.last?.value == 0x0a
+        let normalized = text.isEmpty || endsWithNewline ? text : text + "\n"
+        let lines = splitLines(normalized)
+        // An empty patch (e.g. `git diff` of two identical files, which
+        // produces no output) is a valid no-op, not a malformed patch.
+        if lines.isEmpty {
+            return Patch(files: [], isContext: false)
+        }
         var files: [PatchFile] = []
         var i = 0
         let n = lines.count
@@ -329,6 +344,15 @@ public enum PatchParser {
             let l = raw.dropTerminator()
             if l.hasPrefix("--- ") && l.hasSuffix("----") { break }
             if l.hasPrefix("*** ") && l.contains(" ****") { break }
+            // `\ No newline at end of file`: the preceding line has no
+            // trailing newline. It is a marker, not a content line.
+            if l.hasPrefix("\\") {
+                if let last = oldLines.indices.last {
+                    oldLines[last].terminator = ""
+                }
+                i += 1
+                continue
+            }
             let (content, term) = stripContextMarker(raw)
             let kind: PatchLine.Kind
             switch l.unicodeScalars.first?.value {
@@ -358,6 +382,15 @@ public enum PatchParser {
             if l.hasPrefix("--- ") && l.hasSuffix("----") { break }
             if l.hasPrefix("@@ ") { break }
             if l.hasPrefix("diff --git ") { break }
+            // `\ No newline at end of file`: the preceding line has no
+            // trailing newline. It is a marker, not a content line.
+            if l.hasPrefix("\\") {
+                if let last = newLines.indices.last {
+                    newLines[last].terminator = ""
+                }
+                i += 1
+                continue
+            }
             let (content, term) = stripContextMarker(raw)
             let kind: PatchLine.Kind
             switch l.unicodeScalars.first?.value {
@@ -369,10 +402,19 @@ public enum PatchParser {
             i += 1
         }
 
-        // Rebuild a unified-style body from the old and new blocks. Context
-        // lines appear in both blocks in the same order and act as anchors; a
-        // changed line in one block with no counterpart in the other is a pure
-        // insertion or deletion.
+        // Rebuild a unified-style body from the old and new blocks.
+        //
+        // Context lines appear in both blocks, in the same order, and act as
+        // anchors. Changes (deletions/insertions) sit between consecutive
+        // context anchors. We walk the two blocks in lockstep, using the
+        // context lines as the shared spine:
+        //
+        //   - A context line in the old block pairs with the next context line
+        //     in the new block. The deletions before it (old side) and the
+        //     insertions before it (new side) are emitted, then the context
+        //     line, then both advance past it.
+        //   - When one block runs out of context lines, the remaining changes
+        //     in the other block are emitted as pure insertions/deletions.
         var body: [PatchLine] = []
         var lastOldIdx = -1
         var lastNewIdx = -1
@@ -380,52 +422,80 @@ public enum PatchParser {
         var ni = 0
         let oMax = oldLines.count
         let nMax = newLines.count
+
+        // Find the index of the next context line in a block from `from`.
+        func nextContext(_ lines: [PatchLine], _ from: Int) -> Int {
+            var j = from
+            while j < lines.count && lines[j].kind != .context { j += 1 }
+            return j
+        }
+
         while oi < oMax || ni < nMax {
-            if oi >= oMax {
-                // Old block exhausted: the rest of the new block is pure
-                // insertion.
-                body.append(PatchLine(kind: .insertion, content: newLines[ni].content, terminator: newLines[ni].terminator))
-                lastNewIdx = body.count - 1
-                ni += 1
-                continue
-            }
-            if ni >= nMax {
-                // New block exhausted: the rest of the old block is pure
-                // deletion.
-                body.append(PatchLine(kind: .deletion, content: oldLines[oi].content, terminator: oldLines[oi].terminator))
+            let oCtx = nextContext(oldLines, oi)
+            let nCtx = nextContext(newLines, ni)
+            let oHasCtx = oCtx < oMax
+            let nHasCtx = nCtx < nMax
+
+            if oHasCtx && nHasCtx {
+                // Both have a next context anchor. Emit the changes before it
+                // on each side, then the shared context line.
+                // Deletions in the old block before oCtx.
+                while oi < oCtx {
+                    body.append(PatchLine(kind: .deletion, content: oldLines[oi].content, terminator: oldLines[oi].terminator))
+                    lastOldIdx = body.count - 1
+                    oi += 1
+                }
+                // Insertions in the new block before nCtx.
+                while ni < nCtx {
+                    body.append(PatchLine(kind: .insertion, content: newLines[ni].content, terminator: newLines[ni].terminator))
+                    lastNewIdx = body.count - 1
+                    ni += 1
+                }
+                // The shared context line.
+                body.append(PatchLine(kind: .context, content: oldLines[oCtx].content, terminator: oldLines[oCtx].terminator))
                 lastOldIdx = body.count - 1
-                oi += 1
-                continue
-            }
-            let o = oldLines[oi]
-            let nw = newLines[ni]
-            let oIsChange = o.kind != .context
-            let nIsChange = nw.kind != .context
-            if !oIsChange && !nIsChange {
-                // Both context: emit one context line, advance both.
-                body.append(PatchLine(kind: .context, content: o.content, terminator: o.terminator))
+                lastNewIdx = body.count - 1
+                oi = oCtx + 1
+                ni = nCtx + 1
+            } else if oHasCtx && !nHasCtx {
+                // Old block still has context; new block is exhausted.
+                // Emit remaining old-side changes as deletions, then the
+                // context line (which is unchanged, so it also goes to new).
+                while oi < oCtx {
+                    body.append(PatchLine(kind: .deletion, content: oldLines[oi].content, terminator: oldLines[oi].terminator))
+                    lastOldIdx = body.count - 1
+                    oi += 1
+                }
+                body.append(PatchLine(kind: .context, content: oldLines[oCtx].content, terminator: oldLines[oCtx].terminator))
                 lastOldIdx = body.count - 1
                 lastNewIdx = body.count - 1
-                oi += 1
-                ni += 1
-            } else if oIsChange && !nIsChange {
-                // Deletion only.
-                body.append(PatchLine(kind: .deletion, content: o.content, terminator: o.terminator))
+                oi = oCtx + 1
+                // New block exhausted: nothing more to emit from it.
+                ni = nMax
+            } else if !oHasCtx && nHasCtx {
+                // New block still has context; old block is exhausted.
+                while ni < nCtx {
+                    body.append(PatchLine(kind: .insertion, content: newLines[ni].content, terminator: newLines[ni].terminator))
+                    lastNewIdx = body.count - 1
+                    ni += 1
+                }
+                body.append(PatchLine(kind: .context, content: newLines[nCtx].content, terminator: newLines[nCtx].terminator))
                 lastOldIdx = body.count - 1
-                oi += 1
-            } else if !oIsChange && nIsChange {
-                // Insertion only.
-                body.append(PatchLine(kind: .insertion, content: nw.content, terminator: nw.terminator))
                 lastNewIdx = body.count - 1
-                ni += 1
+                ni = nCtx + 1
+                oi = oMax
             } else {
-                // Both changed: a substitution. Emit deletion then insertion.
-                body.append(PatchLine(kind: .deletion, content: o.content, terminator: o.terminator))
-                lastOldIdx = body.count - 1
-                body.append(PatchLine(kind: .insertion, content: nw.content, terminator: nw.terminator))
-                lastNewIdx = body.count - 1
-                oi += 1
-                ni += 1
+                // Neither has a context anchor left: emit remaining changes.
+                while oi < oMax {
+                    body.append(PatchLine(kind: .deletion, content: oldLines[oi].content, terminator: oldLines[oi].terminator))
+                    lastOldIdx = body.count - 1
+                    oi += 1
+                }
+                while ni < nMax {
+                    body.append(PatchLine(kind: .insertion, content: newLines[ni].content, terminator: newLines[ni].terminator))
+                    lastNewIdx = body.count - 1
+                    ni += 1
+                }
             }
         }
         let hunk = PatchHunk(
@@ -468,23 +538,31 @@ public enum PatchParser {
 
     /// Strips a one-character marker from the front of a body line and splits
     /// off the terminator. Returns (content, terminator).
+    ///
+    /// The terminator is split on a *scalar* basis: Swift treats `\r\n` as a
+    /// single grapheme cluster, so a Character-based `dropLast(2)` would drop
+    /// the CRLF cluster plus one real character.
     private static func stripMarker(_ line: String, marker: String) -> (String, String) {
         var rest = line
         if !rest.isEmpty {
             rest = String(rest.dropFirst())
         }
-        // Split off the terminator.
+        // Split off the terminator on a scalar basis.
         if rest.hasSuffix("\r\n") {
-            return (String(rest.dropLast(2)), "\r\n")
+            return (rest.dropLastScalars(2), "\r\n")
         }
         if rest.hasSuffix("\n") {
-            return (String(rest.dropLast()), "\n")
+            return (rest.dropLastScalars(1), "\n")
         }
         return (rest, "")
     }
 
     /// Strips the one-character tag and the following space from a context
     /// body line, and splits off the terminator. Returns (content, terminator).
+    ///
+    /// The terminator is split on a *scalar* basis: `\r\n` is a single
+    /// grapheme cluster in Swift, so a Character-based `dropLast(2)` would drop
+    /// the CRLF cluster plus the preceding content character.
     private static func stripContextMarker(_ line: String) -> (String, String) {
         var rest = line
         // Drop the tag char and the following separator space.
@@ -494,10 +572,10 @@ public enum PatchParser {
             rest = String(rest.dropFirst())
         }
         if rest.hasSuffix("\r\n") {
-            return (String(rest.dropLast(2)), "\r\n")
+            return (rest.dropLastScalars(2), "\r\n")
         }
         if rest.hasSuffix("\n") {
-            return (String(rest.dropLast()), "\n")
+            return (rest.dropLastScalars(1), "\n")
         }
         return (rest, "")
     }
@@ -527,13 +605,25 @@ private extension String {
     }
 
     /// Drops a trailing line terminator (`\r\n` or `\n`), if present.
+    ///
+    /// Operates on a scalar basis: Swift treats `\r\n` as a single grapheme
+    /// cluster, so a Character-based `dropLast(2)` would drop the CRLF cluster
+    /// plus one real character.
     func dropTerminator() -> String {
         if hasSuffix("\r\n") {
-            return String(dropLast(2))
+            return dropLastScalars(2)
         }
         if hasSuffix("\n") {
-            return String(dropLast())
+            return dropLastScalars(1)
         }
         return self
+    }
+
+    /// Drops the last `n` Unicode scalars (not Characters).
+    func dropLastScalars(_ n: Int) -> String {
+        let scalars = unicodeScalars
+        guard n > 0, scalars.count >= n else { return self }
+        let end = scalars.index(scalars.endIndex, offsetBy: -n)
+        return String(scalars[..<end])
     }
 }
