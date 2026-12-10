@@ -11,7 +11,7 @@
 
 ## Log
 
-- 2026-12-10: M8 done — linear preparation + compaction, scaling test, edit-distance cap (decision 0003), PERF.md updated; 93 tests green; check.sh OK.
+- 2026-12-10: M8 done — linear preparation + compaction, scaling test, edit-distance cap (decision 0003), PERF.md updated; 93 tests green; check.sh OK; pushed b6926ea; CI green on ubuntu and macos; tag v0.1.1 pushed.
 - 2026-12-10: M8 added after a review of 0.1.0; word-diff fixture test added.
 - 2026-12-10: M7 done — README API guide, CHANGELOG.md, verified examples, tag v0.1.0 pushed; 86 tests green; pushed 449e1cb.
 - 2026-12-10: M6 done — DiffBench (100k lines, 1%/30% changes, all algorithms), docs/PERF.md, quick mode in check.sh; 80 tests green; pushed c966d8f.
