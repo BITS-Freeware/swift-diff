@@ -2,7 +2,7 @@
 
 - **Current milestone:** M8 (close the gaps, 0.1.1). Linear preparation and compaction, the scaling test, the edit-distance cap, and the 0.1.1 CHANGELOG entry are all done and green; the tag is the last step.
 - **Last done:** M8 — line preparation and compaction are linear (spec §2/§6); scaling test in check.sh (fails at 12.7x before, passes at 3.5-5x now); `maxEditDistance` cap with decision 0003 and tests; docs/PERF.md records the new 100k-line times next to git's; 93 tests green, check.sh OK.
-- **Next step:** commit, push, confirm CI green on both platforms, tag v0.1.1, and list "Move to BITS-Freeware" under Needs the Maintainer.
+- **Next step:** none — M8 is done; v0.1.1 is tagged on a CI-green commit (b6926ea, both platforms).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
