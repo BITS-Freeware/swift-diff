@@ -281,7 +281,8 @@ group number `k`, found again from the other file's flags. After placing a
 group, go on to group `k + 1`. Don't track the other file with a pointer
 that moves on its own; look up its group `k` by number. The other file's flags
 don't change while this file is compacted, so list where each of its groups
-starts once per pass and look group `k` up in that list. In this file, find a
+starts once per pass, in an array indexed by group number, and read group `k`
+from that array directly. In this file, find a
 group's start and end by stepping from where the group already is, never by
 counting groups from the top of the file: either one makes the pass take time
 proportional to the file's length for every group, which is quadratic.
