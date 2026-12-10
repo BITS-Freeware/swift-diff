@@ -1,6 +1,6 @@
 # swift-diff
 
-Text diffs for Swift: Myers, patience and histogram diff over lines, words or any `Equatable` sequence, unified and context diff output, word diff (plain and porcelain), and a patch parser and applier with fuzz and offsets. No dependencies. Works on macOS, iOS and Linux.
+Text diffs for Swift: Myers, patience, and histogram diff over lines, words, or any `Equatable` sequence, unified and context diff output, word diff (plain and porcelain), and a patch parser and applier with fuzz and offsets. No dependencies. Works on macOS, iOS, and Linux.
 
 License: MIT. The histogram diff follows JGit's (Eclipse Distribution License); see `THIRD_PARTY_NOTICES.md`.
 
@@ -10,11 +10,14 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Zyniker13/Geist3.git", from: "0.1.0"),
+    .package(url: "https://github.com/BITS-Freeware/swift-diff.git", from: "0.1.1"),
+],
+targets: [
+    .target(name: "MyTarget", dependencies: [
+        .product(name: "Diff", package: "swift-diff"),
+    ]),
 ]
 ```
-
-Then add `"Diff"` to your target's dependencies.
 
 ## Usage
 
