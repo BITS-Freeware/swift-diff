@@ -19,13 +19,165 @@ enum Compaction {
     ///
     /// `changed1`/`changed2` are the changed-line flags for `old`/`new`
     /// (index `i` true means line `i` is deleted/inserted). On return they
-    /// hold the compacted flags.
+    /// hold the compacted flags. The pass runs twice: first over the old
+    /// file's flags (new as "the other"), then over the new file's flags
+    /// (old as "the other") — spec §6.
     static func run(old: [String], new: [String],
                     changed1: inout [Bool],
                     changed2: inout [Bool]) {
-        // No-op placeholder (substeps 1-2). The real pass: compactPass over
-        // the old file's flags, then over the new file's flags.
-        _ = old; _ = new; _ = changed1; _ = changed2
+        compactPass(lines: old, flags: &changed1, other: changed2)
+        compactPass(lines: new, flags: &changed2, other: changed1)
+    }
+
+    // MARK: The group walk (spec §6)
+
+    /// One pass of compaction over `lines`' flags, with `other` as the
+    /// other file's flags (read-only).
+    private static func compactPass(lines: [String], flags: inout [Bool],
+                                    other: [Bool]) {
+        // The other file's flags never change during this pass, so its
+        // unchanged lines can be computed once.
+        let otherUnchanged = other.indices.filter { !other[$0] }
+        let otherCount = other.count
+        var k = 0
+        while k <= unchangedCount(flags) {
+            var (s, e) = groupRange(flags: flags, k: k)
+            if s == e { k += 1; continue }
+            // Non-empty group.
+            // Step 1: slide up as far as it goes.
+            while canSlideUp(lines: lines, flags: flags, s: s, e: e) {
+                slideUp(flags: &flags, s: s, e: e)
+                k -= 1
+                (s, e) = groupRange(flags: flags, k: k)
+            }
+            let earliestEnd = e
+            var endMatchingOther: Int? = nil
+            if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
+                                  otherCount: otherCount, k: k) {
+                endMatchingOther = e
+            }
+            // Slide down as far as it goes.
+            while canSlideDown(lines: lines, flags: flags, s: s, e: e) {
+                slideDown(flags: &flags, s: s, e: e)
+                k += 1
+                (s, e) = groupRange(flags: flags, k: k)
+                if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
+                                     otherCount: otherCount, k: k) {
+                    endMatchingOther = e
+                }
+            }
+            // Step 2: choose the final place.
+            if e == earliestEnd {
+                // cannot move; leave it
+            } else if endMatchingOther != nil {
+                while !otherGroupNonEmpty(otherUnchanged: otherUnchanged,
+                                          otherCount: otherCount, k: k) {
+                    slideUp(flags: &flags, s: s, e: e)
+                    k -= 1
+                    (s, e) = groupRange(flags: flags, k: k)
+                }
+            } else {
+                let size = e - s
+                let lo = max(earliestEnd, e - size - 1, e - 100)
+                var bestT = e
+                var best: SplitScore? = nil
+                for t in lo...e {
+                    let sc = scoreCandidate(lines: lines, t: t, size: size)
+                    if best == nil || compare(sc, best!) <= 0 {
+                        best = sc
+                        bestT = t
+                    }
+                }
+                while e > bestT {
+                    slideUp(flags: &flags, s: s, e: e)
+                    k -= 1
+                    (s, e) = groupRange(flags: flags, k: k)
+                }
+            }
+            // Step 3 (histogram only) is added in substep 5.
+            k += 1
+        }
+    }
+
+    /// The number of unchanged lines in `flags`.
+    private static func unchangedCount(_ flags: [Bool]) -> Int {
+        flags.reduce(0) { $0 + ($1 ? 0 : 1) }
+    }
+
+    /// The range of group number `k` (the count of unchanged lines before
+    /// it) in the current `flags`: `start` is just after the (k-1)-th
+    /// unchanged line, `end` is the k-th unchanged line (or the end).
+    private static func groupRange(flags: [Bool], k: Int) -> (Int, Int) {
+        var seen = 0
+        var start = 0
+        var end = flags.count
+        for (i, f) in flags.enumerated() where !f {
+            if seen == k - 1 { start = i + 1 }
+            if seen == k { end = i; break }
+            seen += 1
+        }
+        return (start, end)
+    }
+
+    /// Whether the other file's group number `k` is non-empty.
+    private static func otherGroupNonEmpty(otherUnchanged: [Int],
+                                           otherCount: Int, k: Int)
+        -> Bool {
+        let (s, e) = groupRange(unchanged: otherUnchanged, k: k,
+                                n: otherCount)
+        return s < e
+    }
+
+    /// The range of group number `k` given the other file's unchanged-line
+    /// indices (computed once, since the other file's flags never change
+    /// during a pass).
+    private static func groupRange(unchanged: [Int], k: Int, n: Int)
+        -> (Int, Int) {
+        let start = k == 0 ? 0 : unchanged[k - 1] + 1
+        let end = k < unchanged.count ? unchanged[k] : n
+        return (start, end)
+    }
+
+    /// A group `[s, e)` can slide up by one when `s > 0` and line `s-1`
+    /// equals line `e-1`.
+    private static func canSlideUp(lines: [String], flags: [Bool],
+                                   s: Int, e: Int) -> Bool {
+        guard s > 0, e > 0 else { return false }
+        return lines[s - 1] == lines[e - 1]
+    }
+
+    /// A group `[s, e)` can slide down by one when `e` is before the end of
+    /// the file and line `s` equals line `e`.
+    private static func canSlideDown(lines: [String], flags: [Bool],
+                                     s: Int, e: Int) -> Bool {
+        guard e < lines.count else { return false }
+        return lines[s] == lines[e]
+    }
+
+    /// Slide the group up by one line: line `s-1` becomes changed and line
+    /// `e-1` becomes unchanged. Any changed lines right before the new start
+    /// are absorbed by re-reading the group range from the flags.
+    private static func slideUp(flags: inout [Bool], s: Int, e: Int) {
+        flags[s - 1] = true
+        flags[e - 1] = false
+    }
+
+    /// Slide the group down by one line: line `s` becomes unchanged and
+    /// line `e` becomes changed. Any changed lines right after the new end
+    /// are absorbed by re-reading the group range from the flags.
+    private static func slideDown(flags: inout [Bool], s: Int, e: Int) {
+        flags[s] = false
+        flags[e] = true
+    }
+
+    /// The score of a candidate end `t` for a group of `size`: the sum of
+    /// the split scores at `t` and at `t - size`.
+    private static func scoreCandidate(lines: [String], t: Int, size: Int)
+        -> SplitScore {
+        let a = splitScore(lines: lines, t: t)
+        let b = splitScore(lines: lines, t: t - size)
+        return SplitScore(indentSum: a.indentSum + b.indentSum,
+                          penalty: a.penalty + b.penalty)
     }
 
     // MARK: Indent of a line (spec §6)

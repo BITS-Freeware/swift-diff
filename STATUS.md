@@ -1,8 +1,8 @@
 # Status
 
 - **Current milestone:** M3 (Patience and histogram), restarted by the "How to do M3" steps in ROADMAP.md.
-- **Last done:** M3 step 3 — patience rewritten from spec §4 in `PatienceSearch.swift` (enum `PatienceSearch`, fallback calls `Myers.flags` on the sub-range, spec §2 preparaton included); `Myers.swift` now exposes `Myers.flags` used by the fallback; `Patience.swift` deleted. 21 tests green, check.sh OK.
-- **Next step:** M3 step 4 in its five substeps (ROADMAP). Start with the test over `Tests/Fixtures/compaction-vectors.json` for Myers. Spec §6 now has the rule for keeping the two files in step and a worked example of `repeated-lines`.
+- **Last done:** M3 step 4 substep 2 — indent measure + split score (spec §6) in `Compaction.swift`, 17 unit tests (indent rules, split-score hand-computed cases, worked-example zeros, score compare). `run` still a no-op. 39 tests green, check.sh OK.
+- **Next step:** M3 step 4 substep 3 — the group walk exactly as "Keeping the two files in step" says: one group number `k`, each file's groups found from its flags, slide up/down machinery. Then substep 4 (debug a failing vector) and 5 (turn on patience, then histogram; remove the six `repeated-lines` lines from `expected-failures.txt`).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,8 @@
 
 ## Log
 
+- 2026-12-09: M3 step 4 substep 2 — indent measure + split score (spec §6) with 17 unit tests; run still a no-op; 39 tests green; pushed 2444bd6.
+- 2026-12-09: M3 step 4 substep 1 — compaction test over the vectors (Myers baseline, 62 expected failures); pushed 2e68e07.
 - 2026-12-08: compaction vectors from git (400 pairs, three algorithms), spec §6 group rule and worked example, ROADMAP step 4 split into substeps.
 - 2026-12-08: M3 step 3 — patience rewritten from spec §4; fallback uses the new Myers.flags path; patience/histogram fixtures green.
 - 2026-12-08: M3 step 2 — MyersSearch rewritten per spec §3/§3b; minimal mode threaded through builder + Myers; count-vectors suite added; M1 property switched to minimal; 21 tests green.
