@@ -42,7 +42,9 @@ Patience and histogram skip this section; they see every line.
    - `n < limit`: the line is **kept** for the Myers search.
    - otherwise it is **to investigate**.
    Do the same for the new lines against the old file, with the limit from
-   the count of new lines.
+   the count of new lines. Count occurrences with one table per file built in
+   a single pass (line to number of occurrences), not by scanning the other
+   file once per line, which is quadratic.
 3. **Decide the lines to investigate.** For such a line at position `i` in
    its file's middle, look at its neighbors within 100 positions on each side
    (but not past the ends of the middle):
@@ -276,8 +278,14 @@ unchanged line before the group to its end, so the group becomes group
 absorbed changed lines before it. A slide down makes it group `k + 1`, the
 same way. "The other file's corresponding group" is always the other file's
 group number `k`, found again from the other file's flags. After placing a
-group, go on to group `k + 1`. Don't keep a separate pointer into the other
-file; compute its group `k` when you need it.
+group, go on to group `k + 1`. Don't track the other file with a pointer
+that moves on its own; look up its group `k` by number. The other file's flags
+don't change while this file is compacted, so list where each of its groups
+starts once per pass, in an array indexed by group number, and read group `k`
+from that array directly. In this file, find a
+group's start and end by stepping from where the group already is, never by
+counting groups from the top of the file: either one makes the pass take time
+proportional to the file's length for every group, which is quadratic.
 
 **Worked example: `repeated-lines` with patience.** Old is `x y x y x y x`
 and new is `x y x y x y x y x`, one letter per line, and the last line of each
