@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M4 (Patch parsing and applying). M3 is done: compaction (spec §6) is implemented and wired into the main diff path, all 400 compaction vectors match git for myers/patience/histogram, the six `repeated-lines` fixtures pass, and four new slider fixtures pass; `expected-failures.txt` is empty.
-- **Last done:** M3 step 5 — slider fixtures (inserted function between two functions with blank lines, indented block added inside another, a repeated line at the start and end of the file, a change next to the file's start and end), generated with `scripts/gen-fixtures.sh`; all pass. M3 step 6 — closed M3 (expected-failures.txt empty). 39 tests green, check.sh OK.
-- **Next step:** M4 — parse unified and context patches (including git's extended headers for renames, modes and new or deleted files, read and kept but not acted on), apply them to text with exact matching first, then offsets and fuzz like `patch`, and report rejected hunks; reverse patches. Start with the patch parser.
+- **Current milestone:** M5 (Words and characters). M4 is done: the patch parser (unified + context, git extended headers read and kept) and the applier (exact match, then offset and fuzz like `patch`, rejected hunks, reverse) are in; every fixture patch applies to its old text and gives its new text, the reverse property holds for 10,000 seeded random pairs, and tests cover offsets, fuzz, rejects and malformed patches. 69 tests green, check.sh OK.
+- **Last done:** M4 — patch applier (PatchApply.swift) with offset/fuzz/reject/reverse; parser fixes (scalar-based terminator handling for CRLF, GNU-context `\ No newline` markers, context-anchored rebuild, empty-patch no-op). 69 tests green, check.sh OK.
+- **Next step:** M5 — words and characters. Read the M5 section of ROADMAP.md for the steps and the "Done when" line.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,7 @@
 
 ## Log
 
+- 2026-12-10: M4 done — patch applier (offset/fuzz/reject/reverse) + parser fixes (scalar terminators for CRLF, GNU-context `\ No newline` markers, context-anchored rebuild, empty-patch no-op); every fixture patch applies to old and gives new, reverse property holds for 10,000 seeded pairs; 69 tests green; pushed 89bbc9e.
 - 2026-12-10: M3 done — step 5 slider fixtures (inserted-function, indented-block, repeated-start-end, change-at-boundaries) generated and passing; step 6 closed M3 (expected-failures.txt empty); 39 tests green; pushed 0dcaf66.
 - 2026-12-10: M3 step 4 substep 5 — compaction wired into the main diff path (myers/patience/histogram, line-based, not GNU); six repeated-lines fixtures pass and are removed from expected-failures.txt (now empty); vector test checks all three algorithms; 39 tests green; pushed ec508bd.
 - 2026-12-10: M3 step 4 substep 4 — repeat the slide cycle until the group's size is stable; all 400 Myers vectors match git; 39 tests green; pushed b8b829d.
