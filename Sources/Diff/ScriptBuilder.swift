@@ -21,6 +21,22 @@ enum ScriptBuilder {
         var i1 = old.count, i2 = new.count
         var keep = 0
         while i1 > 0 || i2 > 0 {
+            // When one file is exhausted, every remaining line of the
+            // other is an insertion or deletion, whatever its flag says:
+            // the flags of the two files are not required to agree on
+            // which lines are changed once one side runs out. Without
+            // this, the walk below spins when the exhausted file's cursor
+            // meets an unchanged line in the other file.
+            if i1 == 0 {
+                if keep > 0 { ops.append(.keep(count: keep)); keep = 0 }
+                ops.append(.insert(count: i2))
+                break
+            }
+            if i2 == 0 {
+                if keep > 0 { ops.append(.keep(count: keep)); keep = 0 }
+                ops.append(.delete(count: i1))
+                break
+            }
             while i1 > 0 && i2 > 0 && !changed1[i1 - 1] && !changed2[i2 - 1] {
                 i1 -= 1; i2 -= 1; keep += 1
             }
@@ -88,19 +104,19 @@ struct LinePreparation<Line: Hashable> {
 
         // 2. Classify. For each remaining old line, count how many times an
         //    equal line occurs in the whole new file; same for new lines
-        //    against the old file.
-        func countInNew(_ i: Int) -> Int {
-            let target = rank0[i]
-            var count = 0
-            for j in 0..<m where rank1[j] == target { count += 1 }
-            return count
-        }
-        func countInOld(_ j: Int) -> Int {
-            let target = rank1[j]
-            var count = 0
-            for i in 0..<n where rank0[i] == target { count += 1 }
-            return count
-        }
+        //    against the old file. One count table per file, built in a
+        //    single pass (spec §2): counting by scanning the other file
+        //    once per line would be quadratic.
+        // The tables are sized by the largest rank seen in either file: a
+        // rank can appear in only one file, but the other file's table is
+        // indexed by it, so size both by the global maximum.
+        let maxRank = max(rank0.max() ?? -1, rank1.max() ?? -1)
+        var newCountTable = [Int](repeating: 0, count: maxRank + 1)
+        for r in rank1 { newCountTable[r] += 1 }
+        var oldCountTable = [Int](repeating: 0, count: maxRank + 1)
+        for r in rank0 { oldCountTable[r] += 1 }
+        func countInNew(_ i: Int) -> Int { newCountTable[rank0[i]] }
+        func countInOld(_ j: Int) -> Int { oldCountTable[rank1[j]] }
         let oldLimit = minimal ? Int.max : min(rootEstimate(oldMiddle.count), rootCap)
         let newLimit = minimal ? Int.max : min(rootEstimate(newMiddle.count), rootCap)
 

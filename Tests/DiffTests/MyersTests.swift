@@ -101,7 +101,7 @@ struct MyersTests {
         #expect(Self.isConsistent(s.operations, old: 2, new: 2))
     }
 
-    @Test func minimalOnRandomPairs() {
+    @Test func minimalOnRandomPairs() throws {
         // M1 "Done when": the minimality property holds for 10,000 seeded
         // random pairs (decision 0002: minimal mode is the one that is
         // minimal), and applying every edit script gives back the new
@@ -113,7 +113,7 @@ struct MyersTests {
             let old = (0..<n).map { _ in Int.random(in: 0...8, using: &rng) }
             let new = (0..<m).map { _ in Int.random(in: 0...8, using: &rng) }
 
-            let fast = Myers.editScript(old: old, new: new, minimal: true)
+            let fast = try Myers.editScript(old: old, new: new, minimal: true)
             let fastDist = Self.scriptDistance(fast)
             let refDist = ReferenceDiff.editDistance(old: old, new: new)
 
@@ -126,7 +126,7 @@ struct MyersTests {
         }
     }
 
-    @Test func matchesReferenceDistanceOnLongerSequences() {
+    @Test func matchesReferenceDistanceOnLongerSequences() throws {
         var rng = SeededRNG(seed: 0x5EED_2026_1205)
         for _ in 0..<40 {
             let n = Int.random(in: 0...120, using: &rng)
@@ -135,7 +135,7 @@ struct MyersTests {
             let old = (0..<n).map { _ in Int.random(in: 0...5, using: &rng) }
             let new = (0..<m).map { _ in Int.random(in: 0...5, using: &rng) }
 
-            let fast = Myers.editScript(old: old, new: new, minimal: true)
+            let fast = try Myers.editScript(old: old, new: new, minimal: true)
             let fastDist = Self.scriptDistance(fast)
             let refDist = ReferenceDiff.editDistance(old: old, new: new)
 
@@ -179,14 +179,14 @@ struct MyersCountVectorsTests {
         let payload = try JSONDecoder().decode(FilePayload.self, from: data)
         var failures: [String] = []
         for (index, pair) in payload.pairs.enumerated() {
-            let def = Myers.editScript(old: pair.old, new: pair.new)
+            let def = try Myers.editScript(old: pair.old, new: pair.new)
             let defChanged = def.reduce(0) { acc, op in
                 switch op {
                 case .keep: return acc
                 case .insert(let c), .delete(let c): return acc + c
                 }
             }
-            let min = Myers.editScript(old: pair.old, new: pair.new, minimal: true)
+            let min = try Myers.editScript(old: pair.old, new: pair.new, minimal: true)
             let minChanged = min.reduce(0) { acc, op in
                 switch op {
                 case .keep: return acc

@@ -13,20 +13,22 @@ enum MyersSearch {
         old: [E], new: [E],
         off1: Int, lim1: Int, off2: Int, lim2: Int,
         changed1: inout [Bool], changed2: inout [Bool],
-        needMin: Bool = false
-    ) {
-        recInternal(old: old, new: new,
-                    off1: off1, lim1: lim1, off2: off2, lim2: lim2,
-                    changed1: &changed1, changed2: &changed2,
-                    needMin: needMin)
+        needMin: Bool = false,
+        maxEditDistance: Int? = nil
+    ) throws {
+        try recInternal(old: old, new: new,
+                        off1: off1, lim1: lim1, off2: off2, lim2: lim2,
+                        changed1: &changed1, changed2: &changed2,
+                        needMin: needMin, maxEditDistance: maxEditDistance)
     }
 
     private static func recInternal<E: Hashable>(
         old: [E], new: [E],
         off1: Int, lim1: Int, off2: Int, lim2: Int,
         changed1: inout [Bool], changed2: inout [Bool],
-        needMin: Bool
-    ) {
+        needMin: Bool,
+        maxEditDistance: Int?
+    ) throws {
         var o1 = off1, l1 = lim1, o2 = off2, l2 = lim2
 
         // Skip equal lines at the start and end of the box.
@@ -42,25 +44,28 @@ enum MyersSearch {
             return
         }
 
-        let (s1, s2, minLow, minHigh) = splitBox(
+        let (s1, s2, minLow, minHigh) = try splitBox(
             old: old, new: new,
             off1: o1, lim1: l1, off2: o2, lim2: l2,
-            needMin: needMin)
+            needMin: needMin, maxEditDistance: maxEditDistance)
 
-        recInternal(old: old, new: new,
-                    off1: o1, lim1: s1, off2: o2, lim2: s2,
-                    changed1: &changed1, changed2: &changed2, needMin: minLow)
-        recInternal(old: old, new: new,
-                    off1: s1, lim1: l1, off2: s2, lim2: l2,
-                    changed1: &changed1, changed2: &changed2, needMin: minHigh)
+        try recInternal(old: old, new: new,
+                        off1: o1, lim1: s1, off2: o2, lim2: s2,
+                        changed1: &changed1, changed2: &changed2, needMin: minLow,
+                        maxEditDistance: maxEditDistance)
+        try recInternal(old: old, new: new,
+                        off1: s1, lim1: l1, off2: s2, lim2: l2,
+                        changed1: &changed1, changed2: &changed2, needMin: minHigh,
+                        maxEditDistance: maxEditDistance)
     }
     // MARK: - Box splitting
 
     private static func splitBox<E: Hashable>(
         old: [E], new: [E],
         off1: Int, lim1: Int, off2: Int, lim2: Int,
-        needMin: Bool
-    ) -> (i1: Int, i2: Int, minLow: Bool, minHigh: Bool) {
+        needMin: Bool,
+        maxEditDistance: Int?
+    ) throws -> (i1: Int, i2: Int, minLow: Bool, minHigh: Bool) {
         let dmin = off1 - lim2
         let dmax = lim1 - off2
         let fmid = off1 - off2
@@ -87,11 +92,16 @@ enum MyersSearch {
 
         let n1 = lim1 - off1, n2 = lim2 - off2
         let maxCost = max(256, rootEstimate(n1 + n2 + 3))
+        // The edit-distance cap (decision 0003): when the caller set one,
+        // the search runs at most `cap` cost steps; if no split is found by
+        // then, the box's edit distance is over the cap and the search
+        // throws instead of running to the built-in limit.
+        let costLimit = maxEditDistance.map { min(maxCost, $0) } ?? maxCost
 
         var fmin = fmid, fmax = fmid
         var bmin = bmid, bmax = bmid
 
-        for cost in 1...maxCost {
+        for cost in 1...costLimit {
             var longSnakeSeen = false
 
             // Grow the forward range by one diagonal.
@@ -160,7 +170,10 @@ enum MyersSearch {
 
             // If a minimal split is required, keep costing.
             if needMin {
-                if cost >= maxCost {
+                if cost >= costLimit {
+                    if let cap = maxEditDistance {
+                        throw DiffError.editDistanceExceeded(cap: cap)
+                    }
                     return costLimitFallback(old: old, new: new,
                                              off1: off1, lim1: lim1, off2: off2, lim2: lim2,
                                              getForward: { getForward($0) },
@@ -210,8 +223,14 @@ enum MyersSearch {
                 if let b = bestB { return (b.x, b.y, false, true) }
             }
 
-            // Cost limit: give up on the minimal answer.
-            if cost >= maxCost {
+            // Cost limit: give up on the minimal answer. With a cap set,
+            // the loop stops at the cap: the box's edit distance is over
+            // it, so throw instead of returning a best-effort split
+            // (decision 0003).
+            if cost >= costLimit {
+                if let cap = maxEditDistance {
+                    throw DiffError.editDistanceExceeded(cap: cap)
+                }
                 return costLimitFallback(old: old, new: new,
                                          off1: off1, lim1: lim1, off2: off2, lim2: lim2,
                                          getForward: { getForward($0) },

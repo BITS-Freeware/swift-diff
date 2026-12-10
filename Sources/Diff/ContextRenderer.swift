@@ -72,7 +72,7 @@ func renderContextHunk(
         let oldRange = Array(old[oldLo...oldHi])
         let newRange = Array(new[newLo...newHi])
 
-        var localOps = Myers.editScript(old: oldRange, new: newRange)
+        var localOps = (try? Myers.editScript(old: oldRange, new: newRange)) ?? []
 
         // Normalize: within each change run (consecutive non-keep ops),
         // reorder so all deletes come before all inserts. This is needed

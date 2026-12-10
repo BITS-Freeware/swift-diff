@@ -77,7 +77,9 @@ enum PatienceSearch {
             let a = line1 - 1, b = line2 - 1
             let subOld = Array(old[a ..< a + count1])
             let subNew = Array(new[b ..< b + count2])
-            let (subChanged1, subChanged2) = Myers.flags(old: subOld, new: subNew)
+            // No edit-distance cap here: this is the patience path's
+            // internal fallback, and the cap is a caller-facing option.
+            let (subChanged1, subChanged2) = (try? Myers.flags(old: subOld, new: subNew)) ?? ([], [])
             for (t, v) in subChanged1.enumerated() where v { changed1[a + t] = true }
             for (t, v) in subChanged2.enumerated() where v { changed2[b + t] = true }
         }

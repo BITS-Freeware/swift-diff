@@ -15,6 +15,10 @@ public enum DiffError: Error, Equatable {
     case notImplemented(String)
     /// The input is invalid.
     case invalidInput(String)
+    /// The edit distance between the two inputs passed `maxEditDistance`,
+    /// so the search stopped instead of running to completion. See
+    /// `docs/decisions/0003-edit-distance-cap.md`.
+    case editDistanceExceeded(cap: Int)
 }
 
 /// A tokenizer turns a piece of text into the sequence of elements a diff
@@ -63,7 +67,8 @@ public enum Diff {
         old: some Collection<E>,
         new: some Collection<E>,
         algorithm: DiffAlgorithm = .myers,
-        minimal: Bool = false
+        minimal: Bool = false,
+        maxEditDistance: Int? = nil
     ) throws -> EditScript<E> {
         let oldArr = Array(old)
         let newArr = Array(new)
@@ -87,7 +92,9 @@ public enum Diff {
             }
             switch algorithm {
             case .myers:
-                var (c1, c2) = Myers.flags(old: oldLines, new: newLines, minimal: minimal)
+                var (c1, c2) = try Myers.flags(old: oldLines, new: newLines,
+                                               minimal: minimal,
+                                               maxEditDistance: maxEditDistance)
                 Compaction.run(old: oldLines, new: newLines, changed1: &c1, changed2: &c2)
                 return EditScript(operations: retype(ScriptBuilder.buildScript(changed1: c1, changed2: c2, old: oldLines, new: newLines)))
             case .patience:
@@ -104,7 +111,9 @@ public enum Diff {
         }
         switch algorithm {
         case .myers, .gnu:
-            return EditScript(operations: Myers.editScript(old: oldArr, new: newArr, minimal: minimal))
+            return EditScript(operations: try Myers.editScript(old: oldArr, new: newArr,
+                                                               minimal: minimal,
+                                                               maxEditDistance: maxEditDistance))
         case .patience:
             return EditScript(operations: PatienceSearch.editScript(old: oldArr, new: newArr))
         case .histogram:

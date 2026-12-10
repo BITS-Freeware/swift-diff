@@ -96,7 +96,7 @@ struct CompactionVectorsTests {
         var changed2: [Bool]
         switch algo {
         case "myers":
-            (changed1, changed2) = Myers.flags(old: old, new: new)
+            (changed1, changed2) = (try? Myers.flags(old: old, new: new)) ?? ([], [])
         case "patience":
             (changed1, changed2) = PatienceSearch.flags(old: old, new: new)
         case "histogram":

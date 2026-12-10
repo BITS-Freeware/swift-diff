@@ -5,10 +5,31 @@ import Foundation
 // in each algorithm. Prints the wall-clock time for each run so the numbers
 // can be recorded in docs/PERF.md.
 //
-// Usage: DiffBench [--quick]
-//   --quick  smaller inputs (10,000 lines) for a fast check in CI.
+// Usage: DiffBench [--quick] [--scale <algo> <lines>]
+//   --quick               smaller inputs (10,000 lines) for a fast CI check.
+//   --scale <algo> <n>    time one algorithm on n lines, print just the
+//                         seconds (used by scripts/scaling-test.sh).
 
-let quick = CommandLine.arguments.contains("--quick")
+let args = CommandLine.arguments
+
+// --scale mode: print one number and exit.
+if let idx = args.firstIndex(of: "--scale"), idx + 2 < args.count {
+    let algoName = args[idx + 1]
+    let n = Int(args[idx + 2]) ?? 10_000
+    guard let algo = DiffAlgorithm(rawValue: algoName) else {
+        FileHandle.standardError.write(Data("unknown algorithm: \(algoName)\n".utf8))
+        exit(2)
+    }
+    let oldLines = makeLines(count: n, seed: 42)
+    let newLines = mutate(oldLines, rate: 0.01, seed: 123)
+    let start = Date()
+    _ = try! Diff.editScript(old: oldLines, new: newLines, algorithm: algo)
+    let elapsed = Date().timeIntervalSince(start)
+    print(String(format: "%.3f", elapsed))
+    exit(0)
+}
+
+let quick = args.contains("--quick")
 let lineCount = quick ? 10_000 : 100_000
 let changeRates: [(String, Double)] = [("1%", 0.01), ("30%", 0.30)]
 

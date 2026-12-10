@@ -15,4 +15,7 @@ echo "==> DiffBench --quick"
 swift build -c release
 .build/release/DiffBench --quick > /dev/null
 
+echo "==> scaling test"
+bash scripts/scaling-test.sh
+
 echo "==> check.sh: OK"

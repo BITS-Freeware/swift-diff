@@ -75,7 +75,9 @@ enum Histogram {
             if lcsFound < 0 { return }
             if lcsFound == 1 {
                 // fall_back_to_classic_diff: a fresh Myers on this range.
-                MyersSearch.rec(old: old, new: new,
+                // No edit-distance cap here: this is the histogram path's
+                // internal fallback, and the cap is a caller-facing option.
+                try? MyersSearch.rec(old: old, new: new,
                           off1: line1 - 1, lim1: line1 - 1 + count1,
                           off2: line2 - 1, lim2: line2 - 1 + count2,
                           changed1: &changed1, changed2: &changed2)

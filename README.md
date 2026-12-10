@@ -31,6 +31,19 @@ let script = try Diff.editScript(
 // script.operations contains keep/delete/insert operations.
 ```
 
+To fail fast on a pathological pair instead of running for a long time,
+pass an edit-distance cap; the search throws
+`DiffError.editDistanceExceeded` when the distance passes it:
+
+```swift
+let script = try Diff.editScript(
+    old: oldLines,
+    new: newLines,
+    algorithm: .myers,
+    maxEditDistance: 10_000
+)
+```
+
 ### Unified diff
 
 ```swift

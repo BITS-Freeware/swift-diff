@@ -39,9 +39,16 @@ enum Compaction {
         // unchanged lines can be computed once.
         let otherUnchanged = other.indices.filter { !other[$0] }
         let otherCount = other.count
+        // This file's unchanged-line positions, kept in a sorted array that
+        // slides update in place (spec §6: step this file's groups locally,
+        // never from the top). A slide up removes the line at `s-1` from
+        // the unchanged set and adds `e-1`; a slide down removes `e` and
+        // adds `s`. Both are single-element edits at a known position, so
+        // the array stays sorted with O(1) work per slide.
+        var unchanged = flags.indices.filter { !flags[$0] }
         var k = 0
-        while k <= unchangedCount(flags) {
-            var (s, e) = groupRange(flags: flags, k: k)
+        while k <= unchanged.count {
+            var (s, e) = groupRange(unchanged: unchanged, k: k, n: flags.count)
             if s == e { k += 1; continue }
             // Non-empty group.
             // Step 1: repeat until the group's size stops changing.
@@ -53,7 +60,11 @@ enum Compaction {
                 while canSlideUp(lines: lines, flags: flags, s: s, e: e) {
                     slideUp(flags: &flags, s: s, e: e)
                     k -= 1
-                    (s, e) = groupRange(flags: flags, k: k)
+                    // slideUp made `s-1` changed and `e-1` unchanged:
+                    // remove `s-1` from the unchanged set, add `e-1`.
+                    removePosition(&unchanged, s - 1)
+                    insertPosition(&unchanged, e - 1)
+                    (s, e) = groupRange(unchanged: unchanged, k: k, n: flags.count)
                 }
                 earliestEnd = e
                 if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
@@ -66,7 +77,11 @@ enum Compaction {
                 while canSlideDown(lines: lines, flags: flags, s: s, e: e) {
                     slideDown(flags: &flags, s: s, e: e)
                     k += 1
-                    (s, e) = groupRange(flags: flags, k: k)
+                    // slideDown made `s` unchanged and `e` changed:
+                    // remove `e` from the unchanged set, add `s`.
+                    removePosition(&unchanged, e)
+                    insertPosition(&unchanged, s)
+                    (s, e) = groupRange(unchanged: unchanged, k: k, n: flags.count)
                     if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
                                          otherCount: otherCount, k: k) {
                         endMatchingOther = e
@@ -84,7 +99,9 @@ enum Compaction {
                                           otherCount: otherCount, k: k) {
                     slideUp(flags: &flags, s: s, e: e)
                     k -= 1
-                    (s, e) = groupRange(flags: flags, k: k)
+                    removePosition(&unchanged, s - 1)
+                    insertPosition(&unchanged, e - 1)
+                    (s, e) = groupRange(unchanged: unchanged, k: k, n: flags.count)
                 }
             } else {
                 let size = e - s
@@ -101,12 +118,28 @@ enum Compaction {
                 while e > bestT {
                     slideUp(flags: &flags, s: s, e: e)
                     k -= 1
-                    (s, e) = groupRange(flags: flags, k: k)
+                    removePosition(&unchanged, s - 1)
+                    insertPosition(&unchanged, e - 1)
+                    (s, e) = groupRange(unchanged: unchanged, k: k, n: flags.count)
                 }
             }
             // Step 3 (histogram only) is added in substep 5.
             k += 1
         }
+    }
+
+    /// Remove a position from the sorted unchanged-line array, if present.
+    private static func removePosition(_ unchanged: inout [Int], _ pos: Int) {
+        if let idx = unchanged.firstIndex(of: pos) {
+            unchanged.remove(at: idx)
+        }
+    }
+
+    /// Insert a position into the sorted unchanged-line array, keeping it
+    /// sorted.
+    private static func insertPosition(_ unchanged: inout [Int], _ pos: Int) {
+        let idx = unchanged.firstIndex { $0 > pos } ?? unchanged.count
+        unchanged.insert(pos, at: idx)
     }
 
     /// The number of unchanged lines in `flags`.
@@ -117,15 +150,17 @@ enum Compaction {
     /// The range of group number `k` (the count of unchanged lines before
     /// it) in the current `flags`: `start` is just after the (k-1)-th
     /// unchanged line, `end` is the k-th unchanged line (or the end).
-    private static func groupRange(flags: [Bool], k: Int) -> (Int, Int) {
-        var seen = 0
-        var start = 0
-        var end = flags.count
-        for (i, f) in flags.enumerated() where !f {
-            if seen == k - 1 { start = i + 1 }
-            if seen == k { end = i; break }
-            seen += 1
-        }
+    ///
+    /// The unchanged-line positions are kept in a sorted array that the
+    /// caller maintains across slides (spec §6: step this file's groups
+    /// locally). Finding group `k` is then a single index into that array:
+    /// `start` is `unchanged[k-1] + 1` and `end` is `unchanged[k]` (or the
+    /// end of the file). Walking the flags from the top for every group
+    /// would make the pass quadratic.
+    private static func groupRange(unchanged: [Int], k: Int, n: Int)
+        -> (Int, Int) {
+        let start = k == 0 ? 0 : unchanged[k - 1] + 1
+        let end = k < unchanged.count ? unchanged[k] : n
         return (start, end)
     }
 
@@ -136,16 +171,6 @@ enum Compaction {
         let (s, e) = groupRange(unchanged: otherUnchanged, k: k,
                                 n: otherCount)
         return s < e
-    }
-
-    /// The range of group number `k` given the other file's unchanged-line
-    /// indices (computed once, since the other file's flags never change
-    /// during a pass).
-    private static func groupRange(unchanged: [Int], k: Int, n: Int)
-        -> (Int, Int) {
-        let start = k == 0 ? 0 : unchanged[k - 1] + 1
-        let end = k < unchanged.count ? unchanged[k] : n
-        return (start, end)
     }
 
     /// A group `[s, e)` can slide up by one when `s > 0` and line `s-1`

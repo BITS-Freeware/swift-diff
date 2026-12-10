@@ -12,7 +12,8 @@ enum Myers {
     /// the §3 search. Shared by `editScript` and the patience fallback (spec
     /// §4 step 4: run the Myers path on this range, as if the range were
     /// two whole files).
-    static func flags<E: Hashable>(old: [E], new: [E], minimal: Bool = false) -> ([Bool], [Bool]) {
+    static func flags<E: Hashable>(old: [E], new: [E], minimal: Bool = false,
+                                   maxEditDistance: Int? = nil) throws -> ([Bool], [Bool]) {
         let n = old.count, m = new.count
         let (rank0, rank1) = globalRank(old: old, new: new)
         let prep = LinePreparation<E>.prepare(old: old, new: new, rank0: rank0, rank1: rank1,
@@ -33,10 +34,14 @@ enum Myers {
         let keptNewSeq = keptNew.map { new[$0] }
         var keptChanged1 = [Bool](repeating: false, count: keptOld.count)
         var keptChanged2 = [Bool](repeating: false, count: keptNew.count)
-        MyersSearch.rec(old: keptOldSeq, new: keptNewSeq,
-                        off1: 0, lim1: keptOldSeq.count, off2: 0, lim2: keptNewSeq.count,
-                        changed1: &keptChanged1, changed2: &keptChanged2,
-                        needMin: minimal)
+        do {
+            try MyersSearch.rec(old: keptOldSeq, new: keptNewSeq,
+                                off1: 0, lim1: keptOldSeq.count, off2: 0, lim2: keptNewSeq.count,
+                                changed1: &keptChanged1, changed2: &keptChanged2,
+                                needMin: minimal, maxEditDistance: maxEditDistance)
+        } catch let DiffError.editDistanceExceeded(cap) {
+            throw DiffError.editDistanceExceeded(cap: cap)
+        }
 
         // Map kept-index flags back to absolute line numbers.
         for (t, i) in keptOld.enumerated() where keptChanged1[t] { changed1[i] = true }
@@ -47,8 +52,10 @@ enum Myers {
     /// Compute an edit script transforming `old` into `new`.
     /// `minimal` selects spec §3b minimal mode (no investigate lines, the
     /// top-level search always needs the minimum).
-    static func editScript<E: Hashable>(old: [E], new: [E], minimal: Bool = false) -> [EditOperation<E>] {
-        let (changed1, changed2) = flags(old: old, new: new, minimal: minimal)
+    static func editScript<E: Hashable>(old: [E], new: [E], minimal: Bool = false,
+                                        maxEditDistance: Int? = nil) throws -> [EditOperation<E>] {
+        let (changed1, changed2) = try flags(old: old, new: new, minimal: minimal,
+                                             maxEditDistance: maxEditDistance)
         return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                          old: old, new: new)
     }

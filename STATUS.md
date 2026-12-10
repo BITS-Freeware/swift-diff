@@ -1,16 +1,17 @@
 # Status
 
-- **Current milestone:** M8 (close the gaps, 0.1.1). M0 to M7 are done and v0.1.0 is tagged, but a review found quadratic time in line preparation and compaction and no edit-distance cap.
-- **Last done:** M7 — README API guide with examples verified by tests, CHANGELOG.md, tag v0.1.0 pushed. 86 tests green, check.sh OK.
-- **Next step:** M8, first bullet: make `LinePreparation.prepare` and `Compaction.compactPass` linear as spec sections 2 and 6 now describe, then add the scaling test.
+- **Current milestone:** M8 (close the gaps, 0.1.1). Linear preparation and compaction, the scaling test, the edit-distance cap, and the 0.1.1 CHANGELOG entry are all done and green; the tag is the last step.
+- **Last done:** M8 — line preparation and compaction are linear (spec §2/§6); scaling test in check.sh (fails at 12.7x before, passes at 3.5-5x now); `maxEditDistance` cap with decision 0003 and tests; docs/PERF.md records the new 100k-line times next to git's; 93 tests green, check.sh OK.
+- **Next step:** commit, push, confirm CI green on both platforms, tag v0.1.1, and list "Move to BITS-Freeware" under Needs the Maintainer.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Nothing until M8 is done (the move to BITS-Freeware waits for v0.1.1).
+- Move to BITS-Freeware when ready.
 
 ## Log
 
+- 2026-12-10: M8 done — linear preparation + compaction, scaling test, edit-distance cap (decision 0003), PERF.md updated; 93 tests green; check.sh OK.
 - 2026-12-10: M8 added after a review of 0.1.0; word-diff fixture test added.
 - 2026-12-10: M7 done — README API guide, CHANGELOG.md, verified examples, tag v0.1.0 pushed; 86 tests green; pushed 449e1cb.
 - 2026-12-10: M6 done — DiffBench (100k lines, 1%/30% changes, all algorithms), docs/PERF.md, quick mode in check.sh; 80 tests green; pushed c966d8f.
