@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M5 (Words and characters). M4 is done: the patch parser (unified + context, git extended headers read and kept) and the applier (exact match, then offset and fuzz like `patch`, rejected hunks, reverse) are in; every fixture patch applies to its old text and gives its new text, the reverse property holds for 10,000 seeded random pairs, and tests cover offsets, fuzz, rejects and malformed patches. 69 tests green, check.sh OK.
-- **Last done:** M4 — patch applier (PatchApply.swift) with offset/fuzz/reject/reverse; parser fixes (scalar-based terminator handling for CRLF, GNU-context `\ No newline` markers, context-anchored rebuild, empty-patch no-op). 69 tests green, check.sh OK.
-- **Next step:** M5 — words and characters. Read the M5 section of ROADMAP.md for the steps and the "Done when" line.
+- **Current milestone:** M5 (Words and characters). Word diff (plain and porcelain) is implemented and matches git byte for byte on all fixtures and a 40-case probe. 80 tests green, check.sh OK.
+- **Last done:** M5 — word diff (WordDiff.swift, WordDiffRenderer.swift): line diff → hunks → per-region word diff with git's pairing rules (positional when the pair shares a word, cross-position otherwise, last-deletion/first-insertion for the remainder). Leading whitespace of the first inserted line prints bare (plain) or as context (porcelain). Fixtures generated for every case. 80 tests green.
+- **Next step:** M6 — performance benchmark (100,000-line files, 1% and 30% changes, all algorithms, recorded in docs/PERF.md) with a quick mode in scripts/check.sh and an edit-distance cap option.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,7 @@
 
 ## Log
 
+- 2026-12-10: M5 done — word diff (plain + porcelain) matching git byte for byte; pairing rules reverse-engineered from probes; fixtures generated for every case; 80 tests green; pushed a28bc4e.
 - 2026-12-10: M4 done — patch applier (offset/fuzz/reject/reverse) + parser fixes (scalar terminators for CRLF, GNU-context `\ No newline` markers, context-anchored rebuild, empty-patch no-op); every fixture patch applies to old and gives new, reverse property holds for 10,000 seeded pairs; 69 tests green; pushed 89bbc9e.
 - 2026-12-10: M3 done — step 5 slider fixtures (inserted-function, indented-block, repeated-start-end, change-at-boundaries) generated and passing; step 6 closed M3 (expected-failures.txt empty); 39 tests green; pushed 0dcaf66.
 - 2026-12-10: M3 step 4 substep 5 — compaction wired into the main diff path (myers/patience/histogram, line-based, not GNU); six repeated-lines fixtures pass and are removed from expected-failures.txt (now empty); vector test checks all three algorithms; 39 tests green; pushed ec508bd.
