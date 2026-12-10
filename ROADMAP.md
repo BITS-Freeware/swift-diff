@@ -63,3 +63,11 @@ Done when: the benchmark runs in `scripts/check.sh` and `docs/PERF.md` records t
 ## M7: Documentation and 0.1.0
 README API guide with examples verified against the real API by a test, `CHANGELOG.md`, and tag `v0.1.0`.
 Done when: the tag is pushed on a commit whose CI is green on both platforms. Then list "Move to BITS-Freeware" under Needs the Maintainer.
+
+## M8: Close the gaps, 0.1.1
+A review of 0.1.0 against the Done when lines found one gap in M6, one quadratic cost, and one untested gate.
+- **Quadratic time.** Diffing the M6 benchmark's 100,000-line files takes about 13.6 seconds for Myers, against 0.25 seconds for 10,000 lines: ten times the lines costs about 55 times the time, and git takes about 0.03 seconds on the same files. A profile of the 10,000-line run puts 65% of the time in `Compaction.compactPass` and 25% in `LinePreparation.prepare`. `prepare` counts each line's occurrences by scanning the other file once per line, and the compaction pass finds group `k` by walking the flags from the top of the file. Spec sections 2 and 6 now say how to do both in linear time: one table of counts per file, and the other file's group starts listed once per pass.
+- **Scaling test.** Add a test in `scripts/check.sh`'s quick mode that times each algorithm on 10,000 and on 40,000 lines and fails if the larger run takes more than 8 times as long (linear work gives about 4). Then record the 100,000-line times in `docs/PERF.md` next to git's on the same files.
+- **Edit-distance cap.** M6 asks for "a cap option on the edit distance so a pathological input fails fast or falls back", and there is none. Add it as an option, with tests for both a pathological pair and an ordinary one under the cap, and record the choice of failing or falling back in a decision.
+- **Word-diff fixtures.** M5's line asks for git's word-diff fixtures to match byte for byte. They now do and are tested (`WordDiffFixtureTests`, added with this milestone); keep it passing.
+Done when: every bullet above holds, `scripts/check.sh` and CI pass, `CHANGELOG.md` has a 0.1.1 entry, and the tag `v0.1.1` is pushed on a commit whose CI is green on both platforms. Then list "Move to BITS-Freeware" under Needs the Maintainer again.

@@ -1,16 +1,17 @@
 # Status
 
-- **Current milestone:** M7 (Documentation and 0.1.0). README API guide, CHANGELOG.md, and verified examples done; tag v0.1.0 pushed. M7 Done when met.
+- **Current milestone:** M8 (close the gaps, 0.1.1). M0 to M7 are done and v0.1.0 is tagged, but a review found quadratic time in line preparation and compaction and no edit-distance cap.
 - **Last done:** M7 — README API guide with examples verified by tests, CHANGELOG.md, tag v0.1.0 pushed. 86 tests green, check.sh OK.
-- **Next step:** none — all milestones complete.
+- **Next step:** M8, first bullet: make `LinePreparation.prepare` and `Compaction.compactPass` linear as spec sections 2 and 6 now describe, then add the scaling test.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware when ready.
+- Nothing until M8 is done (the move to BITS-Freeware waits for v0.1.1).
 
 ## Log
 
+- 2026-12-10: M8 added after a review of 0.1.0; word-diff fixture test added.
 - 2026-12-10: M7 done — README API guide, CHANGELOG.md, verified examples, tag v0.1.0 pushed; 86 tests green; pushed 449e1cb.
 - 2026-12-10: M6 done — DiffBench (100k lines, 1%/30% changes, all algorithms), docs/PERF.md, quick mode in check.sh; 80 tests green; pushed c966d8f.
 - 2026-12-10: M5 done — word diff (plain + porcelain) matching git byte for byte; pairing rules reverse-engineered from probes; fixtures generated for every case; 80 tests green; pushed a28bc4e.
