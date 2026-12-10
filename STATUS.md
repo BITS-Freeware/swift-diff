@@ -1,16 +1,17 @@
 # Status
 
-- **Current milestone:** M8 (close the gaps, 0.1.1). Linear preparation and compaction, the scaling test, the edit-distance cap, and the 0.1.1 CHANGELOG entry are all done and green; the tag is the last step.
+- **Current milestone:** done. v0.1.1 is tagged on a CI-green commit, and the repository lives in BITS-Freeware.
 - **Last done:** M8 — line preparation and compaction are linear (spec §2/§6); scaling test in check.sh (fails at 12.7x before, passes at 3.5-5x now); `maxEditDistance` cap with decision 0003 and tests; docs/PERF.md records the new 100k-line times next to git's; 93 tests green, check.sh OK.
-- **Next step:** none — M8 is done; v0.1.1 is tagged on a CI-green commit (b6926ea, both platforms).
+- **Next step:** none. Fixes come as pull requests.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware when ready.
+- Nothing.
 
 ## Log
 
+- 2026-12-10: moved to BITS-Freeware/swift-diff; README install section and status updated.
 - 2026-12-10: M8 done — linear preparation + compaction, scaling test, edit-distance cap (decision 0003), PERF.md updated; 93 tests green; check.sh OK; pushed b6926ea; CI green on ubuntu and macos; tag v0.1.1 pushed.
 - 2026-12-10: M8 added after a review of 0.1.0; word-diff fixture test added.
 - 2026-12-10: M7 done — README API guide, CHANGELOG.md, verified examples, tag v0.1.0 pushed; 86 tests green; pushed 449e1cb.
@@ -31,7 +32,7 @@
 - 2026-12-08: M3 step 2 blocked on maintainer decision (minimality vs git-faithful kept-only search); 5/10000 minimalOnRandomPairs pairs fail only with the uncommitted spec-faithful rewrite; all fixtures still green.
 - 2026-12-08: M3 step 1 — spec §5 builder + spec §2 preparation in ScriptBuilder.swift; check.sh green; pushed f3e3ce9.
 - 2026-12-08: M3 review: fixtures right, compaction missing; git-derived code to be rewritten from docs/spec (decision 0001).
-- 2026-12-04: repository set up with README, AGENTS, ROADMAP and STATUS.
+- 2026-12-04: repository set up with README, AGENTS, ROADMAP, and STATUS.
 - 2026-12-04: M0 committed and pushed; check.sh green locally.
 - 2026-12-05: M1 done and pushed (Myers edit script + reference DP; 10,000-pair seeded property test with apply check).
 - 2026-12-07: M3 patience + histogram committed and pushed; 6 repeated-lines fixtures still failing (listed in expected-failures.txt).
