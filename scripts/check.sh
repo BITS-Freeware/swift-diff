@@ -11,4 +11,8 @@ swift build
 echo "==> swift test"
 swift test
 
+echo "==> DiffBench --quick"
+swift build -c release
+.build/release/DiffBench --quick > /dev/null
+
 echo "==> check.sh: OK"
