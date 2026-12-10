@@ -63,6 +63,13 @@ for dir in "$FIX"/*/; do
     touch -t 202601010000.00 "$dir/old.txt" "$dir/new.txt"
     ( cd "$dir" && diff -u -U3 old.txt new.txt > "$gu" 2>/dev/null ) || true
     ( cd "$dir" && diff -c -C3 old.txt new.txt > "$gc" 2>/dev/null ) || true
+
+    # Word diff (plain and porcelain). git's word diff runs from inside the
+    # case directory so the file headers use the stable names.
+    wp="$(pwd)/$dir/git-worddiff-plain.txt"
+    wc="$(pwd)/$dir/git-worddiff-porcelain.txt"
+    ( cd "$dir" && git diff --no-index --word-diff old.txt new.txt > "$wp" 2>/dev/null ) || true
+    ( cd "$dir" && git diff --no-index --word-diff=porcelain old.txt new.txt > "$wc" 2>/dev/null ) || true
 done
 
 echo "==> fixtures generated"

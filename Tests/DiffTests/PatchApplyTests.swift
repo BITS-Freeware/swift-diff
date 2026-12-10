@@ -29,6 +29,9 @@ struct PatchApplyTests {
                   let new = FixtureHarness.read(caseName, "new.txt")
             else { continue }
             for c in FixtureHarness.cases(for: caseName) {
+                // Word-diff outputs are not patches; they cannot be parsed
+                // or applied. Skip them.
+                if c.file.hasPrefix("git-worddiff-") { continue }
                 guard let expected = FixtureHarness.read(caseName, c.file) else { continue }
                 if expected.isEmpty { continue }  // no diff, nothing to apply
                 checked += 1

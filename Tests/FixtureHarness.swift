@@ -93,6 +93,19 @@ enum FixtureHarness {
                                  oldName: "old.txt", newName: "new.txt")
             }
         }
+        // git-worddiff-plain.txt / git-worddiff-porcelain.txt
+        if name == "git-worddiff-plain.txt" {
+            return { old, new in
+                try Diff.wordDiff(old: old, new: new, format: .plain,
+                                  oldName: "old.txt", newName: "new.txt")
+            }
+        }
+        if name == "git-worddiff-porcelain.txt" {
+            return { old, new in
+                try Diff.wordDiff(old: old, new: new, format: .porcelain,
+                                  oldName: "old.txt", newName: "new.txt")
+            }
+        }
         return nil
     }
 

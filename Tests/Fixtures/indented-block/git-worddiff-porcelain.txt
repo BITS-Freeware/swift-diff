@@ -1,0 +1,22 @@
+diff --git a/old.txt b/new.txt
+index cf5a333..b73940d 100644
+--- a/old.txt
++++ b/new.txt
+@@ -2,5 +2,8 @@ func outer() {
+     if cond {
+~
+         do a
+~
+     }
+~
+     
++if cond2 {
+~
++        do c
+~
++    }
+~
+     do b
+~
+ }
+~
