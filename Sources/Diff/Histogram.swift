@@ -1,16 +1,18 @@
-// Histogram diff, a faithful port of git's xdiff `xhistogram.c`.
+// Histogram diff, written from the behavior spec
+// (docs/spec/git-diff-behavior.md §7) and the JGit histogram algorithm
+// (Eclipse Distribution License / BSD-3-Clause; see THIRD_PARTY_NOTICES.md).
 //
 // Histogram recursively finds the longest common *run* of lines whose
 // per-line frequency is minimal (the "histogram" heuristic), anchors on
 // that run, and recurses on the sub-ranges around it. When no such run is
-// found it falls back to the classic Myers diff (git's
-// `fall_back_to_classic_diff` -> `xdl_fall_back_diff`).
+// found it falls back to the classic Myers path (spec §2 and §3) on the
+// sub-range.
 //
 // Like git, the recursion marks which lines are "changed" (deleted or
 // inserted) directly in the shared changed-flag arrays; the kept lines are
-// the unmarked ones. `Myers.buildScript` then reconstructs the script the
-// way git's `xdl_build_script` does, so the output is byte-for-byte
-// identical to `git diff --diff-algorithm=histogram`.
+// the unmarked ones. `ScriptBuilder` then reconstructs the script the way
+// git's `xdl_build_script` does, so the output is byte-for-byte identical
+// to `git diff --diff-algorithm=histogram`.
 //
 // Lines are matched by their global rank (`globalRank`), which equals
 // git's `minimal_perfect_hash`: `rank(old[i]) == rank(new[j])` iff
@@ -19,8 +21,10 @@
 import Foundation
 
 enum Histogram {
-    /// Compute the histogram edit script transforming `old` into `new`.
-    static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
+    /// Compute the histogram changed-line flags for `old` and `new`: the
+    /// lines the algorithm marks as deleted (old) or inserted (new),
+    /// before compaction.
+    static func flags<E: Hashable>(old: [E], new: [E]) -> ([Bool], [Bool]) {
         let n = old.count, m = new.count
         let (r1, r2) = globalRank(old: old, new: new)
         var changed1 = [Bool](repeating: false, count: n)
@@ -28,6 +32,12 @@ enum Histogram {
         rec(old: old, new: new, r1: r1, r2: r2,
             line1: 1, count1: n, line2: 1, count2: m,
             changed1: &changed1, changed2: &changed2)
+        return (changed1, changed2)
+    }
+
+    /// Compute the histogram edit script transforming `old` into `new`.
+    static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
+        let (changed1, changed2) = flags(old: old, new: new)
         return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                  old: old, new: new)
     }

@@ -9,8 +9,10 @@
 import Foundation
 
 enum PatienceSearch {
-    /// Compute the patience edit script transforming `old` into `new`.
-    static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
+    /// Compute the patience changed-line flags for `old` and `new`: the
+    /// lines each algorithm marks as deleted (old) or inserted (new),
+    /// before compaction.
+    static func flags<E: Hashable>(old: [E], new: [E]) -> ([Bool], [Bool]) {
         let n = old.count, m = new.count
         let (r1, r2) = globalRank(old: old, new: new)
         var changed1 = [Bool](repeating: false, count: n)
@@ -18,6 +20,12 @@ enum PatienceSearch {
         rec(old: old, new: new, r1: r1, r2: r2,
             line1: 1, count1: n, line2: 1, count2: m,
             changed1: &changed1, changed2: &changed2)
+        return (changed1, changed2)
+    }
+
+    /// Compute the patience edit script transforming `old` into `new`.
+    static func editScript<E: Hashable>(old: [E], new: [E]) -> [EditOperation<E>] {
+        let (changed1, changed2) = flags(old: old, new: new)
         return ScriptBuilder.buildScript(changed1: changed1, changed2: changed2,
                                  old: old, new: new)
     }
