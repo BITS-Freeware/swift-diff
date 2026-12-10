@@ -19,13 +19,10 @@ struct CompactionVectorsTests {
 
     // Vectors that still fail, by algorithm: the vector index. The test
     // passes only when the set of actually-failing vectors equals this set.
-    // Baseline (no-op compaction): 62 of 400 Myers vectors — the ones where
-    // compaction moves something (spec §6 worked-example note). This list
-    // shrinks as the real pass lands in substeps 2-4. After the group walk
-    // (substep 3), 18 remain.
+    // The repeat-until-stable group walk (substep 3) now matches git on all
+    // 400 Myers vectors, so the set is empty.
     static let expectedFailures: [String: Set<Int>] = [
-        "myers": [22, 54, 74, 86, 115, 118, 127, 131, 142, 173,
-                  195, 209, 243, 273, 340, 342, 361, 392],
+        "myers": [],
     ]
 
     struct Vector: Decodable {

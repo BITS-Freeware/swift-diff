@@ -44,28 +44,38 @@ enum Compaction {
             var (s, e) = groupRange(flags: flags, k: k)
             if s == e { k += 1; continue }
             // Non-empty group.
-            // Step 1: slide up as far as it goes.
-            while canSlideUp(lines: lines, flags: flags, s: s, e: e) {
-                slideUp(flags: &flags, s: s, e: e)
-                k -= 1
-                (s, e) = groupRange(flags: flags, k: k)
-            }
-            let earliestEnd = e
+            // Step 1: repeat until the group's size stops changing.
             var endMatchingOther: Int? = nil
-            if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
-                                  otherCount: otherCount, k: k) {
-                endMatchingOther = e
-            }
-            // Slide down as far as it goes.
-            while canSlideDown(lines: lines, flags: flags, s: s, e: e) {
-                slideDown(flags: &flags, s: s, e: e)
-                k += 1
-                (s, e) = groupRange(flags: flags, k: k)
-                if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
-                                     otherCount: otherCount, k: k) {
-                    endMatchingOther = e
+            var earliestEnd = e
+            var size = e - s
+            repeat {
+                // Slide up as far as it goes.
+                while canSlideUp(lines: lines, flags: flags, s: s, e: e) {
+                    slideUp(flags: &flags, s: s, e: e)
+                    k -= 1
+                    (s, e) = groupRange(flags: flags, k: k)
                 }
-            }
+                earliestEnd = e
+                if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
+                                      otherCount: otherCount, k: k) {
+                    endMatchingOther = e
+                } else {
+                    endMatchingOther = nil
+                }
+                // Slide down as far as it goes.
+                while canSlideDown(lines: lines, flags: flags, s: s, e: e) {
+                    slideDown(flags: &flags, s: s, e: e)
+                    k += 1
+                    (s, e) = groupRange(flags: flags, k: k)
+                    if otherGroupNonEmpty(otherUnchanged: otherUnchanged,
+                                         otherCount: otherCount, k: k) {
+                        endMatchingOther = e
+                    }
+                }
+                let newSize = e - s
+                if newSize == size { break }
+                size = newSize
+            } while (true)
             // Step 2: choose the final place.
             if e == earliestEnd {
                 // cannot move; leave it
