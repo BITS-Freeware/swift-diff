@@ -1,8 +1,8 @@
 # Status
 
-- **Current milestone:** M3 (Patience and histogram), restarted by the "How to do M3" steps in ROADMAP.md.
-- **Last done:** M3 step 4 (all substeps) — compaction pass (spec §6) implemented and wired into the main diff path for the three git algorithms (myers, patience, histogram) on line-based diffs; GNU diff excluded. All 400 compaction vectors match git for every algorithm; the six `repeated-lines` fixtures now pass and are removed from `expected-failures.txt` (now empty). 39 tests green, check.sh OK.
-- **Next step:** M3 step 5 — more slider fixtures: add input pairs under `Tests/Fixtures/` for the cases compaction decides (inserted function between two functions with blank lines, indented block added inside another, a repeated line at the start and end of the file, a change next to the file's start and end), generated with `scripts/gen-fixtures.sh`, and make them pass. Then step 6: close M3.
+- **Current milestone:** M4 (Patch parsing and applying). M3 is done: compaction (spec §6) is implemented and wired into the main diff path, all 400 compaction vectors match git for myers/patience/histogram, the six `repeated-lines` fixtures pass, and four new slider fixtures pass; `expected-failures.txt` is empty.
+- **Last done:** M3 step 5 — slider fixtures (inserted function between two functions with blank lines, indented block added inside another, a repeated line at the start and end of the file, a change next to the file's start and end), generated with `scripts/gen-fixtures.sh`; all pass. M3 step 6 — closed M3 (expected-failures.txt empty). 39 tests green, check.sh OK.
+- **Next step:** M4 — parse unified and context patches (including git's extended headers for renames, modes and new or deleted files, read and kept but not acted on), apply them to text with exact matching first, then offsets and fuzz like `patch`, and report rejected hunks; reverse patches. Start with the patch parser.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -11,6 +11,7 @@
 
 ## Log
 
+- 2026-12-10: M3 done — step 5 slider fixtures (inserted-function, indented-block, repeated-start-end, change-at-boundaries) generated and passing; step 6 closed M3 (expected-failures.txt empty); 39 tests green; pushed 0dcaf66.
 - 2026-12-10: M3 step 4 substep 5 — compaction wired into the main diff path (myers/patience/histogram, line-based, not GNU); six repeated-lines fixtures pass and are removed from expected-failures.txt (now empty); vector test checks all three algorithms; 39 tests green; pushed ec508bd.
 - 2026-12-10: M3 step 4 substep 4 — repeat the slide cycle until the group's size is stable; all 400 Myers vectors match git; 39 tests green; pushed b8b829d.
 - 2026-12-09: M3 step 4 substep 3 — compaction group walk (spec §6); 44/62 Myers vectors now match git; expected-failures shrunk to 18; 39 tests green; pushed e67c400.
