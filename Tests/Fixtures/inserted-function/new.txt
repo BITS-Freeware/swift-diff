@@ -1,0 +1,11 @@
+func one() {
+    body one
+}
+
+func inserted() {
+    body inserted
+}
+
+func two() {
+    body two
+}

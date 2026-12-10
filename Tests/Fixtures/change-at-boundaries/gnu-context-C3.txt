@@ -1,0 +1,15 @@
+*** old.txt	Thu Jan  1 00:00:00 2026
+--- new.txt	Thu Jan  1 00:00:00 2026
+***************
+*** 1,5 ****
+! start
+  mid
+  mid
+  mid
+! end
+--- 1,5 ----
+! start2
+  mid
+  mid
+  mid
+! end2

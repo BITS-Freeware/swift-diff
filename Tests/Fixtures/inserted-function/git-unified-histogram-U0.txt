@@ -1,0 +1,9 @@
+diff --git a/old.txt b/new.txt
+index de32b07..e611552 100644
+--- a/old.txt
++++ b/new.txt
+@@ -4,0 +5,4 @@ func one() {
++func inserted() {
++    body inserted
++}
++

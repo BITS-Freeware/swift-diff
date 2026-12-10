@@ -1,0 +1,7 @@
+func one() {
+    body one
+}
+
+func two() {
+    body two
+}

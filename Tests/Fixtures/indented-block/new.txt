@@ -1,0 +1,9 @@
+func outer() {
+    if cond {
+        do a
+    }
+    if cond2 {
+        do c
+    }
+    do b
+}
